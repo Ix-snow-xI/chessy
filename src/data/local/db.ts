@@ -1,0 +1,291 @@
+import Dexie, { type Table } from 'dexie';
+import type {
+  BackupPayload,
+  BoardColor,
+  CardRecord,
+  Exercise,
+  MistakeMeta,
+  Repertoire,
+  RepertoireNode,
+  ReviewEvent,
+  ReviewRating,
+} from '../../core/validation/schemas';
+import {
+  BackupPayloadSchema,
+  RepertoireNodeSchema,
+} from '../../core/validation/schemas';
+import {
+  importPgnToNodes,
+  type RepertoireConflict,
+} from '../../core/chess/pgnImport';
+import { makeCardKey } from '../../core/chess/positionKey';
+import { createNewCard, scheduleReview } from '../../core/scheduler/fsrs';
+import { STARTER_COURSES } from '../seed/starters';
+
+export interface MetaEntry {
+  key: string;
+  value: string;
+}
+
+class ChessLabDB extends Dexie {
+  repertoires!: Table<Repertoire, string>;
+  nodes!: Table<RepertoireNode, string>;
+  cards!: Table<CardRecord, string>;
+  reviewLog!: Table<ReviewEvent, string>;
+  meta!: Table<MetaEntry, string>;
+
+  constructor() {
+    super('chess-lab-v1');
+    this.version(1).stores({
+      repertoires: 'id, color, updatedAt',
+      nodes: 'id, repertoireId, parentId, parentPositionKey, positionKey',
+      cards: 'cardKey, cardKind, positionKey, due',
+      reviewLog: 'id, cardKey, reviewedAt',
+      meta: 'key',
+    });
+  }
+}
+
+export const db = new ChessLabDB();
+
+function todayDateKey(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export interface ImportRepertoireOutput {
+  repertoire: Repertoire;
+  nodeCount: number;
+  newCardCount: number;
+  conflicts: RepertoireConflict[];
+  warnings: string[];
+}
+
+export async function importRepertoireFromPgn(params: {
+  id?: string;
+  title: string;
+  color: BoardColor;
+  pgn: string;
+  description?: string;
+  source?: 'bundled' | 'imported' | 'custom';
+  exercisesBySanPly?: Record<string, RepertoireNode['exercise']>;
+}): Promise<ImportRepertoireOutput> {
+  const now = new Date();
+  const iso = now.toISOString();
+  const id = params.id ?? `rep-${crypto.randomUUID().slice(0, 8)}`;
+
+  const parsed = importPgnToNodes(params.pgn, id, params.color);
+  if (parsed.nodes.length === 0) {
+    throw new Error('No valid moves found in PGN.');
+  }
+
+  const enrichedNodes = parsed.nodes.map((n) => {
+    const ex = params.exercisesBySanPly?.[`${n.san}:${n.ply}`];
+    return RepertoireNodeSchema.parse(ex ? { ...n, exercise: ex } : n);
+  });
+
+  const repertoire: Repertoire = {
+    id,
+    title: params.title.trim() || parsed.headers.Event || 'Untitled Opening',
+    color: params.color,
+    description: params.description?.trim() ?? '',
+    source: params.source ?? 'imported',
+    createdAt: iso,
+    updatedAt: iso,
+  };
+
+  let newCardCount = 0;
+
+  await db.transaction('rw', [db.repertoires, db.nodes, db.cards], async () => {
+    await db.repertoires.put(repertoire);
+    await db.nodes.where('repertoireId').equals(id).delete();
+    await db.nodes.bulkPut(enrichedNodes);
+
+    const existingKeys = new Set(await db.cards.toCollection().primaryKeys());
+    const cardsToAdd: CardRecord[] = [];
+    const seenNew = new Set<string>();
+
+    for (const node of enrichedNodes) {
+      if (!node.isUserMove) continue;
+      const key = makeCardKey('opening', node.parentPositionKey, node.uci);
+      if (existingKeys.has(key) || seenNew.has(key)) continue;
+      seenNew.add(key);
+      cardsToAdd.push(createNewCard('opening', node.parentPositionKey, node.uci, [node.uci], now));
+    }
+
+    if (cardsToAdd.length > 0) {
+      await db.cards.bulkPut(cardsToAdd);
+      newCardCount = cardsToAdd.length;
+    }
+  });
+
+  return {
+    repertoire,
+    nodeCount: enrichedNodes.length,
+    newCardCount,
+    conflicts: parsed.conflicts,
+    warnings: parsed.warnings,
+  };
+}
+
+let seedPromise: Promise<void> | null = null;
+
+export function ensureSeeded(): Promise<void> {
+  if (!seedPromise) {
+    seedPromise = (async () => {
+      const count = await db.repertoires.count();
+      if (count > 0) return;
+
+      for (const course of STARTER_COURSES) {
+        await importRepertoireFromPgn({
+          id: course.id,
+          title: course.title,
+          color: course.color,
+          pgn: course.pgn,
+          description: course.description,
+          source: 'bundled',
+          exercisesBySanPly: course.exercisesBySanPly,
+        });
+      }
+    })();
+  }
+  return seedPromise;
+}
+
+export async function recordCardReview(
+  cardKey: string,
+  rating: ReviewRating,
+  durationMs: number,
+): Promise<CardRecord | null> {
+  const now = new Date();
+  const iso = now.toISOString();
+
+  return db.transaction('rw', [db.cards, db.reviewLog, db.meta], async () => {
+    const existing = await db.cards.get(cardKey);
+    if (!existing) return null;
+
+    const updated = scheduleReview(existing, rating, now);
+    const event: ReviewEvent = {
+      id: crypto.randomUUID(),
+      cardKey,
+      cardKind: existing.cardKind,
+      rating,
+      reviewedAt: iso,
+      durationMs: Math.max(0, Math.round(durationMs)),
+    };
+
+    await db.reviewLog.add(event);
+    await db.cards.put(updated);
+
+    // Update simple daily streak
+    const today = todayDateKey(now);
+    const lastDate = (await db.meta.get('lastStudyDate'))?.value;
+    const currentStreak = Number((await db.meta.get('streak'))?.value ?? '0');
+
+    if (lastDate !== today) {
+      const yesterday = new Date(now);
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      const nextStreak = lastDate === todayDateKey(yesterday) ? currentStreak + 1 : 1;
+      await db.meta.bulkPut([
+        { key: 'lastStudyDate', value: today },
+        { key: 'streak', value: String(nextStreak) },
+      ]);
+    }
+
+    return updated;
+  });
+}
+
+export async function updateNodeContent(
+  nodeId: string,
+  patch: { comment?: string; exercise?: Exercise },
+): Promise<void> {
+  await db.nodes.update(nodeId, {
+    comment: patch.comment?.trim() ? patch.comment.trim() : undefined,
+    exercise: patch.exercise,
+  });
+}
+
+export async function upsertMistakeCards(
+  items: {
+    positionKey: string;
+    expectedUci: string;
+    acceptedUcis: string[];
+    sourceMeta: MistakeMeta;
+  }[],
+): Promise<number> {
+  if (items.length === 0) return 0;
+  const now = new Date();
+  let added = 0;
+
+  await db.transaction('rw', [db.cards], async () => {
+    const existingKeys = new Set(await db.cards.toCollection().primaryKeys());
+    const toPut: CardRecord[] = [];
+    const seen = new Set<string>();
+
+    for (const item of items) {
+      const key = makeCardKey('mistake', item.positionKey, item.expectedUci);
+      if (existingKeys.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      const card = createNewCard(
+        'mistake',
+        item.positionKey,
+        item.expectedUci,
+        item.acceptedUcis,
+        now,
+      );
+      toPut.push({ ...card, sourceMeta: item.sourceMeta });
+    }
+
+    if (toPut.length > 0) {
+      await db.cards.bulkPut(toPut);
+      added = toPut.length;
+    }
+  });
+
+  return added;
+}
+
+export async function deleteCard(cardKey: string): Promise<void> {
+  await db.cards.delete(cardKey);
+}
+
+export async function deleteRepertoire(repertoireId: string): Promise<void> {
+  await db.transaction('rw', [db.repertoires, db.nodes], async () => {
+    await db.nodes.where('repertoireId').equals(repertoireId).delete();
+    await db.repertoires.delete(repertoireId);
+  });
+}
+
+export async function exportBackupJson(): Promise<string> {
+  const [repertoires, nodes, cards, reviewLog] = await Promise.all([
+    db.repertoires.toArray(),
+    db.nodes.toArray(),
+    db.cards.toArray(),
+    db.reviewLog.toArray(),
+  ]);
+
+  const payload: BackupPayload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    repertoires,
+    nodes,
+    cards,
+    reviewLog,
+  };
+
+  return JSON.stringify(payload, null, 2);
+}
+
+export async function importBackupJson(rawJson: string): Promise<void> {
+  const parsed = BackupPayloadSchema.parse(JSON.parse(rawJson));
+  await db.transaction('rw', [db.repertoires, db.nodes, db.cards, db.reviewLog], async () => {
+    await db.repertoires.clear();
+    await db.nodes.clear();
+    await db.cards.clear();
+    await db.reviewLog.clear();
+    await db.repertoires.bulkPut(parsed.repertoires);
+    await db.nodes.bulkPut(parsed.nodes);
+    await db.cards.bulkPut(parsed.cards);
+    await db.reviewLog.bulkPut(parsed.reviewLog);
+  });
+}
