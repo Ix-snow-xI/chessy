@@ -11,6 +11,10 @@ async function playBoardMove(
   const cgBoard = boardLocator.locator('cg-board').first();
   await cgBoard.waitFor({ state: 'visible' });
   await cgBoard.scrollIntoViewIfNeeded();
+  // Let the async scroll event fire so Chessground clears cached board bounds before clicking.
+  await page.evaluate(
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  );
   const box = await cgBoard.boundingBox();
   if (!box) throw new Error('cg-board boundingBox not available');
 
@@ -402,5 +406,68 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+  });
+
+  test('Puzzles: solve starter puzzle, verify progress increments, and import valid JSON pack', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // Open Puzzles tab from sidebar
+    await page.locator('aside').getByRole('button', { name: /Puzzles/i }).click();
+    await expect(page.getByRole('heading', { name: 'Puzzles', level: 2 })).toBeVisible();
+
+    const main = page.getByRole('main');
+    const progressLocator = main
+      .locator('span.font-mono', { hasText: /^\d+\/\d+ \(\d+%\)$/ })
+      .first();
+    await expect(progressLocator).toHaveText(/^0\/\d+ \(0%\)$/);
+    await expect(main.getByText(/#1 · Chapter 1: Mate in 2/)).toBeVisible();
+
+    // Solve starter puzzle #1 (Morphy's Opera Game: 1. Qb8+ Nxb8 2. Rd8#)
+    await playBoardMove(page, main, 'b3', 'b8', 'white');
+    await expect(main.getByText('Move 2 of 2')).toBeVisible({ timeout: 5000 });
+    await playBoardMove(page, main, 'd1', 'd8', 'white');
+    await expect(main.getByText('Solved!')).toBeVisible();
+
+    // Advance to commit solve and verify progress increments
+    await main.getByRole('button', { name: /Next Puzzle/i }).click();
+    await expect(progressLocator).toHaveText(/^1\/\d+ \(\d+%\)$/);
+    await expect(main.getByText(/#2 · Chapter 1: Mate in 2/)).toBeVisible();
+
+    // Import a valid custom JSON puzzle pack
+    const customPack = {
+      version: 1,
+      id: 'e2e-custom-pack',
+      title: 'E2E Custom Tactics',
+      chapters: ['Chapter 1: Back Rank'],
+      puzzles: [
+        {
+          id: 'e2e-p1',
+          number: 1,
+          chapter: 'Chapter 1: Back Rank',
+          fen: '6k1/5ppp/8/8/8/8/5Q2/4R1K1 w - - 0 1',
+          prompt: 'White to move — deliver back-rank mate.',
+          moves: [{ san: 'Re8#', uci: 'e1e8' }],
+          explanation: 'Re8# exploits the trapped king behind its own pawns.',
+          themes: ['mate-in-1', 'back-rank'],
+        },
+      ],
+    };
+
+    await main.locator('input[type="file"][accept=".json"]').setInputFiles({
+      name: 'e2e-custom-pack.json',
+      mimeType: 'application/json',
+      buffer: Reflect.get(globalThis, 'Buffer').from(JSON.stringify(customPack), 'utf-8'),
+    });
+
+    await expect(
+      main.getByText('Imported "E2E Custom Tactics" (1 puzzles).'),
+    ).toBeVisible();
+    await expect(page.getByLabel('Puzzle pack')).toHaveValue('e2e-custom-pack');
+    await expect(progressLocator).toHaveText('0/1 (0%)');
+    await expect(
+      main.getByText(/#1 · Chapter 1: Back Rank · White to move — deliver back-rank mate\./),
+    ).toBeVisible();
   });
 });

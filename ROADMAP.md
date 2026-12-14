@@ -35,7 +35,7 @@
   - Spec: Create standalone Node ESM CLI `scripts/puzzles/extract-pdf.mjs` accepting `--pdf`, `--title`, `--puzzles`, `--answers`, `--out`. Uses `pdftoppm` to render puzzle/answer pages to PNGs in a temp dir and `pdftotext` for selectable answer-key text. Calls Gemini API (`GEMINI_API_KEY` env var via native `fetch`) with structured JSON output to parse answer keys, reconstruct FENs + prompts from diagram PNGs, join by puzzle number, run `chess.js` self-check with up to 2 error-feedback retries per failing puzzle, write verified puzzles to `--out` and still-failing puzzles to `<out>.flagged.json`. Add `"extract-puzzles": "node scripts/puzzles/extract-pdf.mjs"` to `package.json`.
   - Done: `node --check scripts/puzzles/extract-pdf.mjs` and `npm run build` pass.
 
-- [ ] **T07 — Add Playwright E2E smoke test for Puzzles**
+- [x] **T07 — Add Playwright E2E smoke test for Puzzles**
   - Files: `tests/e2e/flows.spec.ts`, `src/features/puzzles/PuzzlesView.tsx`, `src/App.tsx`
   - Spec: Add a Puzzles smoke flow in `tests/e2e/flows.spec.ts` (open Puzzles tab, solve a starter puzzle, verify progress increments, import a valid JSON pack). Run `npm run test:e2e` and verify all E2E tests pass.
   - Done: `npm run test:e2e` and `bash scripts/verify.sh` pass.

@@ -168,6 +168,7 @@ export function PuzzlesView() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const engineRef = useRef<StockfishWorkerEngine | null>(null);
+  const pendingPackIdRef = useRef<string | null>(null);
   const attemptGenRef = useRef(0);
   const puzzleStartedAtRef = useRef<number>(Date.now());
   const failureRecordedRef = useRef(false);
@@ -191,6 +192,13 @@ export function PuzzlesView() {
   }, []);
 
   useEffect(() => {
+    if (pendingPackIdRef.current) {
+      if (packs.some((p) => p.id === pendingPackIdRef.current)) {
+        pendingPackIdRef.current = null;
+      } else {
+        return;
+      }
+    }
     if (packs.length === 0) {
       if (selectedPackId !== null) setSelectedPackId(null);
       return;
@@ -574,6 +582,7 @@ export function PuzzlesView() {
       await flushPendingCleanSolve();
       const text = await file.text();
       const result = await importPuzzlePackJson(text, 'imported');
+      pendingPackIdRef.current = result.pack.id;
       setSelectedPackId(result.pack.id);
       setChapterFilter('all');
       setStatusFilter('all');
@@ -597,6 +606,7 @@ export function PuzzlesView() {
     if (!selectedPack) return;
     const title = selectedPack.title;
     const id = selectedPack.id;
+    pendingPackIdRef.current = null;
     await flushPendingCleanSolve();
     resetAttemptState();
     setActivePuzzleId(null);
@@ -629,6 +639,7 @@ export function PuzzlesView() {
   };
 
   const handleSelectPack = async (packId: string) => {
+    pendingPackIdRef.current = null;
     await flushPendingCleanSolve();
     resetAttemptState();
     setActivePuzzleId(null);
