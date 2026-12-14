@@ -25,7 +25,7 @@
   - Done: `npm run validate-puzzles -- public/puzzles/starter-tactics.json` exits 0 and reports all starter puzzles valid.
 
 ### Phase 3 — Puzzles UI, Offline Extractor & E2E
-- [ ] **T05 — Build PuzzlesView UI and wire into App sidebar**
+- [x] **T05 — Build PuzzlesView UI and wire into App sidebar**
   - Files: `src/features/puzzles/PuzzlesView.tsx`, `src/App.tsx`, `src/components/ChessBoard.tsx`, `src/features/openings/DrillView.tsx`, `src/data/local/db.ts`
   - Spec: Create `src/features/puzzles/PuzzlesView.tsx` with pack selector, Import JSON Pack (`<input type="file" accept=".json">`), Delete Pack button, Book Order vs Due Reviews (FSRS) mode toggle with due count badge, chapter selector, status filter (`All | Unsolved | Failed | Solved`), and progress bar. Render `ChessBoard` (`orientation = puzzle.sideToMove`) with `#number · Chapter · Prompt` header and optional `pageRef`. Play ~250ms opponent auto-reply on book moves; on non-book moves lazily instantiate `StockfishWorkerEngine` (ref-held, terminated on unmount) showing `"Checking alternate with Stockfish..."`, valid-alternate banner with `"Count as Solved"`, or wrong-move revert (`Again` FSRS) + `Hint` arrow + `Show Solution`. Show post-solve panel with book explanation, clickable solution move list, `Hard`/`Easy` FSRS overrides, and `Next Puzzle` (`Enter`). Update `src/App.tsx` to add `'puzzles'` to `Section`, call `ensureStarterPuzzlesSeeded()`, add sidebar `Puzzles` button (`Puzzle` icon) with live due count badge, and render `<PuzzlesView />`.
   - Done: `npm run build` and `npm test` pass with Puzzles tab wired and typechecked.

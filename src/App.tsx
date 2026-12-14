@@ -15,6 +15,7 @@ import {
   Crosshair,
   Keyboard,
   Menu,
+  Puzzle,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -23,11 +24,13 @@ import {
   db,
   deleteRepertoire,
   ensureSeeded,
+  ensureStarterPuzzlesSeeded,
   exportBackupJson,
   importBackupJson,
   type ImportRepertoireOutput,
 } from './data/local/db';
 import { getRepertoireStats } from './core/chess/drillPlanner';
+import { makePuzzleCardKey } from './core/puzzles/puzzlePack';
 import { isCardDue } from './core/scheduler/fsrs';
 import { isSoundMuted, setSoundMuted } from './core/sound';
 import type { CardRecord, RepertoireNode } from './core/validation/schemas';
@@ -36,9 +39,10 @@ import { LessonView } from './features/openings/LessonView';
 import { ImportPgnModal } from './features/openings/ImportPgnModal';
 import { OpeningCatalogModal } from './features/openings/OpeningCatalogModal';
 import { MistakesView } from './features/mistakes/MistakesView';
+import { PuzzlesView } from './features/puzzles/PuzzlesView';
 
 type Mode = 'drill' | 'lesson';
-type Section = 'openings' | 'mistakes';
+type Section = 'openings' | 'mistakes' | 'puzzles';
 
 const WELCOME_DISMISSED_KEY = 'chess-lab:welcome-dismissed';
 
@@ -68,6 +72,7 @@ export function App() {
 
   useEffect(() => {
     void ensureSeeded().finally(() => setSeeded(true));
+    void ensureStarterPuzzlesSeeded();
   }, []);
 
   useEffect(() => {
@@ -154,6 +159,7 @@ export function App() {
   );
   const allNodes = useLiveQuery(() => db.nodes.toArray(), [], []);
   const allCards = useLiveQuery(() => db.cards.toArray(), [], []);
+  const allPuzzles = useLiveQuery(() => db.puzzles.toArray(), [], []);
   const streakMeta = useLiveQuery(() => db.meta.get('streak'), [], undefined);
 
   useEffect(() => {
@@ -213,11 +219,23 @@ export function App() {
     return mistakeCards.filter((c) => isCardDue(c, now)).length;
   }, [mistakeCards]);
 
+  const activePuzzleKeys = useMemo(
+    () => new Set(allPuzzles.map((p) => makePuzzleCardKey(p))),
+    [allPuzzles],
+  );
+
+  const duePuzzles = useMemo(() => {
+    const now = new Date();
+    return allCards.filter(
+      (c) => c.cardKind === 'puzzle' && activePuzzleKeys.has(c.cardKey) && isCardDue(c, now),
+    ).length;
+  }, [allCards, activePuzzleKeys]);
+
   const totalDue = useMemo(() => {
-    let sum = dueMistakes;
+    let sum = dueMistakes + duePuzzles;
     for (const s of statsByRepertoire.values()) sum += s.dueCards;
     return sum;
-  }, [statsByRepertoire, dueMistakes]);
+  }, [statsByRepertoire, dueMistakes, duePuzzles]);
 
   const selectedRepertoire = repertoires.find((r) => r.id === selectedId) ?? null;
   const selectedNodes = selectedId ? nodesByRepertoire.get(selectedId) ?? [] : [];
@@ -331,7 +349,9 @@ export function App() {
             <p className="truncate text-[11px] text-zinc-400">
               {section === 'mistakes'
                 ? 'My Mistakes (Stockfish)'
-                : (selectedRepertoire?.title ?? 'Openings')}
+                : section === 'puzzles'
+                  ? 'Puzzles'
+                  : (selectedRepertoire?.title ?? 'Openings')}
             </p>
           </div>
         </div>
@@ -437,6 +457,26 @@ export function App() {
             </span>
             <span className="rounded-full bg-rose-500/15 px-2 py-0.5 font-mono text-[11px] text-rose-300">
               {dueMistakes}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSection('puzzles');
+              setMobileMenuOpen(false);
+            }}
+            className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              section === 'puzzles'
+                ? 'border-emerald-500/60 bg-zinc-900 text-emerald-300'
+                : 'border-zinc-800/80 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <Puzzle className="h-3.5 w-3.5 text-amber-400" />
+              Puzzles
+            </span>
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+              {duePuzzles}
             </span>
           </button>
         </div>
@@ -668,6 +708,10 @@ export function App() {
               repertoires={repertoires}
               allNodes={allNodes}
             />
+          </div>
+        ) : section === 'puzzles' ? (
+          <div className="mx-auto max-w-6xl">
+            <PuzzlesView />
           </div>
         ) : selectedRepertoire ? (
           <div className="mx-auto max-w-6xl space-y-6">
