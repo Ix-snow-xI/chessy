@@ -21,7 +21,8 @@ npm run dev
 
 - `npm run dev` — start local Vite dev server
 - `npm test` — run Vitest unit suite (`src/core/`)
-- `npm run build` — TypeScript check + production bundle (`dist/`)
+- `npm run build` — TypeScript check + production bundle (`dist/`, includes offline PWA service worker)
+- `npm run test:e2e` — run Playwright smoke tests against built preview (`npm run build` first)
 
 ## Deploy (Cloudflare Pages / Netlify / Vercel)
 

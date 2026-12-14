@@ -232,6 +232,42 @@ export function MistakesView({
     setWrongSan(null);
   };
 
+  useEffect(() => {
+    if (subTab !== 'drill' || !activeCard) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (pendingCard) {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          void commitMistakeReview();
+        } else if (!pendingCard.failed && e.key === '2') {
+          e.preventDefault();
+          void commitMistakeReview(2);
+        } else if (!pendingCard.failed && e.key === '3') {
+          e.preventDefault();
+          void commitMistakeReview(3);
+        } else if (!pendingCard.failed && e.key === '4') {
+          e.preventDefault();
+          void commitMistakeReview(4);
+        }
+      } else if (!failedCurrent && (e.key === 'h' || e.key === 'H')) {
+        e.preventDefault();
+        setFailedCurrent(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [subTab, activeCard, pendingCard, failedCurrent]);
+
   const drillOrientation: BoardColor = activeCard?.sourceMeta?.color ?? 'w';
   const drillFen = activeCard ? positionKeyToFen(activeCard.positionKey) : '';
   const hintArrows: Arrow[] =
@@ -509,6 +545,7 @@ export function MistakesView({
               >
                 <Lightbulb className="h-3.5 w-3.5" />
                 Hint
+                <kbd className="rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">H</kbd>
               </button>
             </div>
           </div>
@@ -552,14 +589,14 @@ export function MistakesView({
                           onClick={() => void commitMistakeReview(2)}
                           className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-amber-300"
                         >
-                          Hard
+                          Hard <kbd className="ml-1 rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">2</kbd>
                         </button>
                         <button
                           type="button"
                           onClick={() => void commitMistakeReview(4)}
                           className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-sky-300"
                         >
-                          Easy
+                          Easy <kbd className="ml-1 rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">4</kbd>
                         </button>
                       </div>
                     )}
@@ -569,6 +606,7 @@ export function MistakesView({
                       className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
                     >
                       Next Card <ArrowRight className="h-3.5 w-3.5" />
+                      <kbd className="ml-1 rounded bg-emerald-600/40 px-1 text-[10px]">Space</kbd>
                     </button>
                   </div>
                 </div>

@@ -12,6 +12,8 @@ import {
   Volume2,
   VolumeX,
   Crosshair,
+  Keyboard,
+  X,
 } from 'lucide-react';
 import {
   db,
@@ -38,6 +40,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('drill');
   const [showImport, setShowImport] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [banner, setBanner] = useState<string | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
@@ -45,6 +48,46 @@ export function App() {
   useEffect(() => {
     void ensureSeeded();
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showShortcuts) {
+          e.preventDefault();
+          setShowShortcuts(false);
+          return;
+        }
+        if (showImport) {
+          e.preventDefault();
+          setShowImport(false);
+          return;
+        }
+      }
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (e.key === '?') {
+        e.preventDefault();
+        setShowShortcuts((v) => !v);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setMuted((prev) => {
+          const next = !prev;
+          setSoundMuted(next);
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showShortcuts, showImport]);
 
   const repertoires = useLiveQuery(() => db.repertoires.toArray(), [], []);
   const allNodes = useLiveQuery(() => db.nodes.toArray(), [], []);
@@ -152,13 +195,23 @@ export function App() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setShowShortcuts(true)}
+              className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-zinc-100"
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+            >
+              <Keyboard className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 const next = !muted;
                 setMuted(next);
                 setSoundMuted(next);
               }}
               className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-zinc-100"
-              title={muted ? 'Unmute sounds' : 'Mute sounds'}
+              title={muted ? 'Unmute sounds (M)' : 'Mute sounds (M)'}
+              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
@@ -406,6 +459,71 @@ export function App() {
 
       {showImport && (
         <ImportPgnModal onClose={() => setShowImport(false)} onImported={handleImported} />
+      )}
+
+      {showShortcuts && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          onClick={() => setShowShortcuts(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Keyboard Shortcuts"
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Keyboard className="h-4 w-4 text-emerald-400" />
+                <h3 className="text-sm font-bold text-zinc-100">Keyboard Shortcuts</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowShortcuts(false)}
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                aria-label="Close shortcuts"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              {[
+                ['Global', [
+                  ['?', 'Toggle shortcuts help'],
+                  ['M', 'Mute / unmute sounds'],
+                  ['Esc', 'Close modal / cancel edit'],
+                ]],
+                ['Drill & Mistakes', [
+                  ['H', 'Show hint arrow'],
+                  ['Space / Enter', 'Continue to next card'],
+                  ['2 / 3 / 4', 'Rate Hard / Good / Easy'],
+                ]],
+                ['Learn Mode', [
+                  ['← / →', 'Previous / next move'],
+                  ['Home', 'Jump to start position'],
+                  ['E', 'Edit current move note'],
+                ]],
+              ].map(([group, rows]) => (
+                <div key={group as string}>
+                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {group as string}
+                  </div>
+                  <div className="space-y-1">
+                    {(rows as [string, string][]).map(([key, label]) => (
+                      <div key={key} className="flex items-center justify-between py-0.5">
+                        <span className="text-zinc-300">{label}</span>
+                        <kbd className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+                          {key}
+                        </kbd>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

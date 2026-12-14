@@ -113,7 +113,21 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Escape' && editing) {
+        e.preventDefault();
+        setEditing(false);
+        return;
+      }
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         if (nextChildren.length > 0) goTo(nextChildren[0].id);
@@ -123,11 +137,14 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
       } else if (e.key === 'Home') {
         e.preventDefault();
         goTo(null);
+      } else if ((e.key === 'e' || e.key === 'E') && currentNode && !editing) {
+        e.preventDefault();
+        openEditor();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentNode, nextChildren]);
+  }, [currentNode, nextChildren, editing]);
 
   const handleBoardMove = (uci: string) => {
     const matched = nextChildren.find((c) => c.uci === uci);

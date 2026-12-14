@@ -143,18 +143,42 @@ export function DrillView({
     [pendingFeedback, plan, stepIndex, drillMode, startNextLine],
   );
 
-  // Space / Enter advances past feedback card
+  // Keyboard shortcuts: H for hint; Space/Enter/2/3/4 on feedback card
   useEffect(() => {
-    if (!pendingFeedback) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === ' ' || e.key === 'Enter') {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (pendingFeedback) {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          void commitAndAdvance();
+        } else if (!pendingFeedback.failed && e.key === '2') {
+          e.preventDefault();
+          void commitAndAdvance(2);
+        } else if (!pendingFeedback.failed && e.key === '3') {
+          e.preventDefault();
+          void commitAndAdvance(3);
+        } else if (!pendingFeedback.failed && e.key === '4') {
+          e.preventDefault();
+          void commitAndAdvance(4);
+        }
+      } else if (isDuePrompt && !failedCurrent && (e.key === 'h' || e.key === 'H')) {
         e.preventDefault();
-        void commitAndAdvance();
+        setFailedCurrent(true);
+        setWrongMoveSan(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingFeedback, commitAndAdvance]);
+  }, [pendingFeedback, commitAndAdvance, isDuePrompt, failedCurrent]);
 
   const handleBoardMove = (uci: string, san: string) => {
     if (!isDuePrompt || !currentNode) return;
@@ -314,6 +338,7 @@ export function DrillView({
           >
             <Lightbulb className="h-3.5 w-3.5" />
             Hint
+            <kbd className="rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">H</kbd>
           </button>
         </div>
       </div>
@@ -366,14 +391,14 @@ export function DrillView({
                     onClick={() => void commitAndAdvance(2)}
                     className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-amber-300 hover:border-amber-500"
                   >
-                    Hard
+                    Hard <kbd className="ml-1 rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">2</kbd>
                   </button>
                   <button
                     type="button"
                     onClick={() => void commitAndAdvance(4)}
                     className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-sky-300 hover:border-sky-500"
                   >
-                    Easy
+                    Easy <kbd className="ml-1 rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">4</kbd>
                   </button>
                 </div>
               ) : (
