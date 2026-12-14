@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
 import {
   Search,
   Cpu,
@@ -269,9 +270,23 @@ export function MistakesView({
   }, [subTab, activeCard, pendingCard, failedCurrent]);
 
   const drillOrientation: BoardColor = activeCard?.sourceMeta?.color ?? 'w';
-  const drillFen = activeCard ? positionKeyToFen(activeCard.positionKey) : '';
+  const { drillFen, drillLastMove } = useMemo(() => {
+    if (!activeCard) return { drillFen: '', drillLastMove: undefined as [string, string] | undefined };
+    const baseFen = positionKeyToFen(activeCard.positionKey);
+    if (!pendingCard) return { drillFen: baseFen, drillLastMove: undefined };
+    try {
+      const chess = new Chess(baseFen);
+      const from = pendingCard.playedUci.slice(0, 2);
+      const to = pendingCard.playedUci.slice(2, 4);
+      const promotion = pendingCard.playedUci[4] as 'q' | 'r' | 'b' | 'n' | undefined;
+      chess.move({ from, to, promotion });
+      return { drillFen: chess.fen(), drillLastMove: [from, to] as [string, string] };
+    } catch {
+      return { drillFen: baseFen, drillLastMove: undefined };
+    }
+  }, [activeCard, pendingCard]);
   const hintArrows: Arrow[] =
-    activeCard && (failedCurrent || pendingCard)
+    activeCard && failedCurrent && !pendingCard
       ? [
           {
             from: activeCard.expectedUci.slice(0, 2),
@@ -525,6 +540,7 @@ export function MistakesView({
               fen={drillFen}
               orientation={drillOrientation}
               interactive={!pendingCard}
+              lastMove={drillLastMove}
               arrows={hintArrows}
               onMove={handleDrillMove}
             />

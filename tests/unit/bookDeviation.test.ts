@@ -25,6 +25,17 @@ describe('findFirstBookDeviation', () => {
     const gamePgn = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6';
     expect(findFirstBookDeviation(gamePgn, 'w', nodes)).toBeNull();
   });
+
+  it('does not flag Move 1 when the user chooses a different opening entirely', () => {
+    const { nodes: alekhineNodes } = importPgnToNodes('1. e4 Nf6 2. e5 Nd5', 'alekhine', 'b');
+    expect(findFirstBookDeviation('1. e4 e5 2. Nf3 Nc6', 'b', alekhineNodes)).toBeNull();
+  });
+
+  it('allows any move present across multiple repertoires at the same position', () => {
+    const { nodes: italianNodes } = importPgnToNodes('1. e4 e5 2. Nf3 Nc6 3. Bc4', 'italian', 'w');
+    const gamePgn = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5';
+    expect(findFirstBookDeviation(gamePgn, 'w', [...nodes, ...italianNodes])).toBeNull();
+  });
 });
 
 describe('Stockfish UCI parser & blunder scanner', () => {

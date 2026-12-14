@@ -21,14 +21,15 @@ export function findFirstBookDeviation(
   userColor: BoardColor,
   repertoireNodes: RepertoireNode[],
 ): BookDeviation | null {
-  const bookByPos = new Map<string, RepertoireNode>();
+  const bookByPos = new Map<string, RepertoireNode[]>();
   for (const node of repertoireNodes) {
     if (!node.isUserMove) continue;
-    // Prefer main line (lower sort) if multiple repertoires exist
-    const existing = bookByPos.get(node.parentPositionKey);
-    if (!existing || node.sort < existing.sort) {
-      bookByPos.set(node.parentPositionKey, node);
-    }
+    const list = bookByPos.get(node.parentPositionKey) ?? [];
+    list.push(node);
+    bookByPos.set(node.parentPositionKey, list);
+  }
+  for (const list of bookByPos.values()) {
+    list.sort((a, b) => a.sort - b.sort);
   }
 
   if (bookByPos.size === 0) return null;
@@ -42,27 +43,34 @@ export function findFirstBookDeviation(
 
   const history = game.history({ verbose: true });
   const replay = new Chess();
+  let matchedUserMoves = 0;
 
   for (let i = 0; i < history.length; i++) {
     const mv = history[i];
     const beforeKey = positionKey(replay.fen());
 
     if (mv.color === userColor) {
-      const bookNode = bookByPos.get(beforeKey);
+      const bookNodes = bookByPos.get(beforeKey);
       const playedUci = `${mv.from}${mv.to}${mv.promotion ?? ''}`;
-      if (bookNode && bookNode.uci !== playedUci) {
-        const moveNumber = Math.floor(i / 2) + 1;
-        return {
-          positionKey: beforeKey,
-          playedSan: mv.san,
-          playedUci,
-          expectedSan: bookNode.san,
-          expectedUci: bookNode.uci,
-          moveNumber,
-          note:
-            bookNode.comment ??
-            `You left your repertoire on move ${moveNumber}: played ${mv.san} instead of ${bookNode.san}.`,
-        };
+      if (bookNodes && bookNodes.length > 0) {
+        const matched = bookNodes.some((n) => n.uci === playedUci);
+        if (matched) {
+          matchedUserMoves += 1;
+        } else if (matchedUserMoves > 0) {
+          // Only flag after the user has actually entered a repertoire (avoids Move-1 false positives)
+          const primary = bookNodes[0];
+          const moveNumber = Math.floor(i / 2) + 1;
+          const prefix = `Repertoire plays ${primary.san} here (you played ${mv.san}).`;
+          return {
+            positionKey: beforeKey,
+            playedSan: mv.san,
+            playedUci,
+            expectedSan: primary.san,
+            expectedUci: primary.uci,
+            moveNumber,
+            note: primary.comment ? `${prefix} ${primary.comment}` : prefix,
+          };
+        }
       }
     }
 
