@@ -218,14 +218,23 @@ export async function upsertMistakeCards(
   let added = 0;
 
   await db.transaction('rw', [db.cards], async () => {
-    const existingKeys = new Set(await db.cards.toCollection().primaryKeys());
+    const existingList = await db.cards.toArray();
+    const existingByKey = new Map(existingList.map((c) => [c.cardKey, c]));
     const toPut: CardRecord[] = [];
     const seen = new Set<string>();
 
     for (const item of items) {
       const key = makeCardKey('mistake', item.positionKey, item.expectedUci);
-      if (existingKeys.has(key) || seen.has(key)) continue;
+      if (seen.has(key)) continue;
       seen.add(key);
+
+      const existing = existingByKey.get(key);
+      if (existing) {
+        // Refresh metadata on re-scan (also heals cards whose sourceMeta was dropped before fix)
+        toPut.push({ ...existing, sourceMeta: item.sourceMeta });
+        continue;
+      }
+
       const card = createNewCard(
         'mistake',
         item.positionKey,
@@ -234,11 +243,11 @@ export async function upsertMistakeCards(
         now,
       );
       toPut.push({ ...card, sourceMeta: item.sourceMeta });
+      added += 1;
     }
 
     if (toPut.length > 0) {
       await db.cards.bulkPut(toPut);
-      added = toPut.length;
     }
   });
 

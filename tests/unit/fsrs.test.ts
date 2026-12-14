@@ -49,4 +49,23 @@ describe('FSRS scheduler & replayReviewLog', () => {
 
     expect(new Date(again.due).getTime()).toBeLessThan(new Date(good.due).getTime());
   });
+
+  it('preserves mistake sourceMeta across reviews', () => {
+    const now = new Date('2026-01-01T12:00:00.000Z');
+    const card = {
+      ...createNewCard('mistake', START_POSITION_KEY, 'd1e2', ['d1e2'], now),
+      sourceMeta: {
+        color: 'w' as const,
+        gameTitle: 'vs Opponent (White)',
+        playedSan: 'c3',
+        bestSan: 'Qe2',
+        evalDropCp: 260,
+        kind: 'blunder' as const,
+        note: 'Move 12: c3 dropped eval +0.8 → -1.8 (-2.6). Best line: Qe2.',
+        moveNumber: 12,
+      },
+    };
+    const reviewed = scheduleReview(card, 1, now);
+    expect(reviewed.sourceMeta).toEqual(card.sourceMeta);
+  });
 });

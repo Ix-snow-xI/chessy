@@ -43,7 +43,10 @@ function toFsrsCard(record: CardRecord): FsrsCard {
 }
 
 function fromFsrsCard(
-  base: Pick<CardRecord, 'cardKey' | 'cardKind' | 'positionKey' | 'expectedUci' | 'acceptedUcis'>,
+  base: Pick<
+    CardRecord,
+    'cardKey' | 'cardKind' | 'positionKey' | 'expectedUci' | 'acceptedUcis' | 'sourceMeta'
+  >,
   card: FsrsCard,
 ): CardRecord {
   return {
@@ -93,6 +96,7 @@ export function scheduleReview(
       positionKey: record.positionKey,
       expectedUci: record.expectedUci,
       acceptedUcis: record.acceptedUcis,
+      sourceMeta: record.sourceMeta,
     },
     result.card,
   );

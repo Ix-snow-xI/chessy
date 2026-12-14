@@ -6,6 +6,7 @@ export interface MultiPvLine {
   multipv: number;
   scoreCp: number; // from side-to-move's perspective (mate => +/-10000)
   bestMoveUci: string;
+  pvUcis?: string[];
 }
 
 export interface BlunderFinding {
@@ -33,9 +34,15 @@ export function parseUciInfoLine(line: string): MultiPvLine | null {
   const mpvMatch = /\bmultipv\s+(\d+)/.exec(line);
   const cpMatch = /\bscore\s+cp\s+(-?\d+)/.exec(line);
   const mateMatch = /\bscore\s+mate\s+(-?\d+)/.exec(line);
-  const pvMatch = /\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?)/.exec(line);
+  const pvMatch = /\bpv\s+(.+)$/.exec(line);
 
   if (!pvMatch || (!cpMatch && !mateMatch)) return null;
+
+  const pvUcis = pvMatch[1]
+    .trim()
+    .split(/\s+/)
+    .filter((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m));
+  if (pvUcis.length === 0) return null;
 
   const multipv = mpvMatch ? Number.parseInt(mpvMatch[1], 10) : 1;
   let scoreCp = 0;
@@ -46,7 +53,7 @@ export function parseUciInfoLine(line: string): MultiPvLine | null {
     scoreCp = mateIn > 0 ? 10000 - mateIn * 10 : -10000 - mateIn * 10;
   }
 
-  return { multipv, scoreCp, bestMoveUci: pvMatch[1] };
+  return { multipv, scoreCp, bestMoveUci: pvUcis[0], pvUcis: pvUcis.slice(0, 6) };
 }
 
 /**
@@ -123,6 +130,31 @@ function uciToSan(fen: string, uci: string): string {
   return mv ? mv.san : uci;
 }
 
+function pvToSanLine(fen: string, ucis: string[] | undefined, maxPlies = 4): string {
+  if (!ucis || ucis.length === 0) return '';
+  const chess = new Chess(fen);
+  const sans: string[] = [];
+  for (const uci of ucis.slice(0, maxPlies)) {
+    const from = uci.slice(0, 2);
+    const to = uci.slice(2, 4);
+    const promotion = uci.slice(4, 5) || undefined;
+    try {
+      const mv = chess.move({ from, to, promotion });
+      if (!mv) break;
+      sans.push(mv.san);
+    } catch {
+      break;
+    }
+  }
+  return sans.join(' ');
+}
+
+function formatEval(cp: number): string {
+  if (cp >= 9000) return `M${Math.max(1, Math.round((10000 - cp) / 10))}`;
+  if (cp <= -9000) return `-M${Math.max(1, Math.round((10000 + cp) / 10))}`;
+  return `${cp >= 0 ? '+' : ''}${(cp / 100).toFixed(1)}`;
+}
+
 export interface ScanOptions {
   depth?: number;
   blunderThresholdCp?: number;
@@ -171,9 +203,15 @@ export async function scanGameForBlunders(
           if (best.scoreCp > -550) {
             const matchedPv = lines.find((l) => l.bestMoveUci === playedUci);
             let playedCp: number;
+            let refutationLine = '';
 
             if (matchedPv) {
               playedCp = matchedPv.scoreCp;
+              if (matchedPv.pvUcis && matchedPv.pvUcis.length > 1) {
+                const afterChess = new Chess(beforeFen);
+                afterChess.move(mv);
+                refutationLine = pvToSanLine(afterChess.fen(), matchedPv.pvUcis.slice(1), 3);
+              }
             } else {
               const afterChess = new Chess(beforeFen);
               afterChess.move(mv);
@@ -186,6 +224,9 @@ export async function scanGameForBlunders(
                 });
                 // Opponent's score negated = user's score after playing mv
                 playedCp = afterLines.length > 0 ? -afterLines[0].scoreCp : best.scoreCp;
+                if (afterLines.length > 0) {
+                  refutationLine = pvToSanLine(afterChess.fen(), afterLines[0].pvUcis, 3);
+                }
               }
             }
 
@@ -197,8 +238,16 @@ export async function scanGameForBlunders(
                 .map((l) => l.bestMoveUci);
 
               const bestSan = uciToSan(beforeFen, best.bestMoveUci);
+              const bestLine = pvToSanLine(beforeFen, best.pvUcis, 4) || bestSan;
               const moveNumber = Math.floor(i / 2) + 1;
               const dropPawns = (evalDropCp / 100).toFixed(1);
+              const parts = [
+                `Move ${moveNumber}: ${mv.san} dropped eval ${formatEval(best.scoreCp)} → ${formatEval(playedCp)} (-${dropPawns}).`,
+              ];
+              if (refutationLine) {
+                parts.push(`Allows: ${refutationLine}.`);
+              }
+              parts.push(`Best line: ${bestLine}.`);
 
               findings.push({
                 positionKey: positionKey(beforeFen),
@@ -209,7 +258,7 @@ export async function scanGameForBlunders(
                 acceptedUcis: acceptedUcis.length > 0 ? acceptedUcis : [best.bestMoveUci],
                 evalDropCp,
                 moveNumber,
-                note: `Move ${moveNumber}: you played ${mv.san} (-${dropPawns} eval drop). Better was ${bestSan}.`,
+                note: parts.join(' '),
               });
             }
           }

@@ -43,7 +43,12 @@ describe('Stockfish UCI parser & blunder scanner', () => {
     const cp = parseUciInfoLine(
       'info depth 12 seldepth 16 multipv 2 score cp -145 nodes 12345 pv e7e5 g1f3',
     );
-    expect(cp).toEqual({ multipv: 2, scoreCp: -145, bestMoveUci: 'e7e5' });
+    expect(cp).toEqual({
+      multipv: 2,
+      scoreCp: -145,
+      bestMoveUci: 'e7e5',
+      pvUcis: ['e7e5', 'g1f3'],
+    });
 
     const mate = parseUciInfoLine(
       'info depth 10 multipv 1 score mate 3 pv d1h5 g7g6 h5e5',
