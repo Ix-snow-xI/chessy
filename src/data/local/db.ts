@@ -1,9 +1,11 @@
 import Dexie, { type Table } from 'dexie';
 import type {
+  Arrow,
   BackupPayload,
   BoardColor,
   CardRecord,
   Exercise,
+  Highlight,
   MistakeMeta,
   Repertoire,
   RepertoireNode,
@@ -11,16 +13,23 @@ import type {
   ReviewRating,
 } from '../../core/validation/schemas';
 import {
+  ArrowSchema,
   BackupPayloadSchema,
+  ExerciseSchema,
+  HighlightSchema,
   RepertoireNodeSchema,
 } from '../../core/validation/schemas';
+import { MAX_BACKUP_BYTES, safeJsonParse } from '../../core/validation/security';
 import {
+  detectRepertoireConflicts,
   importPgnToNodes,
+  pruneConflictingMoves,
   type RepertoireConflict,
 } from '../../core/chess/pgnImport';
 import { makeCardKey } from '../../core/chess/positionKey';
 import { createNewCard, scheduleReview } from '../../core/scheduler/fsrs';
 import { STARTER_COURSES } from '../seed/starters';
+import type { CatalogOpening } from '../catalog/types';
 
 export interface MetaEntry {
   key: string;
@@ -47,6 +56,30 @@ class ChessLabDB extends Dexie {
 }
 
 export const db = new ChessLabDB();
+
+export async function getMeta<T = string>(key: string): Promise<T | undefined> {
+  const entry = await db.meta.get(key);
+  if (!entry) return undefined;
+  if (
+    entry.value.startsWith('{') ||
+    entry.value.startsWith('[') ||
+    entry.value === 'true' ||
+    entry.value === 'false' ||
+    entry.value === 'null'
+  ) {
+    try {
+      return JSON.parse(entry.value) as T;
+    } catch {
+      return entry.value as unknown as T;
+    }
+  }
+  return entry.value as unknown as T;
+}
+
+export async function setMeta<T = string>(key: string, value: T): Promise<void> {
+  const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+  await db.meta.put({ key, value: serialized });
+}
 
 function todayDateKey(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -85,7 +118,11 @@ export async function importRepertoireFromPgn(params: {
 
   const repertoire: Repertoire = {
     id,
-    title: params.title.trim() || parsed.headers.Event || 'Untitled Opening',
+    title:
+      params.title.trim() ||
+      parsed.headers.StudyName?.trim() ||
+      parsed.headers.Event?.trim() ||
+      'Untitled Opening',
     color: params.color,
     description: params.description?.trim() ?? '',
     source: params.source ?? 'imported',
@@ -96,6 +133,10 @@ export async function importRepertoireFromPgn(params: {
   let newCardCount = 0;
 
   await db.transaction('rw', [db.repertoires, db.nodes, db.cards], async () => {
+    const existing = await db.repertoires.get(id);
+    if (existing) {
+      repertoire.createdAt = existing.createdAt;
+    }
     await db.repertoires.put(repertoire);
     await db.nodes.where('repertoireId').equals(id).delete();
     await db.nodes.bulkPut(enrichedNodes);
@@ -127,24 +168,87 @@ export async function importRepertoireFromPgn(params: {
   };
 }
 
+export async function addCatalogOpeningToRepertoire(
+  opening: CatalogOpening,
+): Promise<ImportRepertoireOutput> {
+  const existing = await db.repertoires.get(opening.id);
+  if (existing) {
+    const nodeCount = await db.nodes.where('repertoireId').equals(opening.id).count();
+    return {
+      repertoire: existing,
+      nodeCount,
+      newCardCount: 0,
+      conflicts: [],
+      warnings: [],
+    };
+  }
+
+  return importRepertoireFromPgn({
+    id: opening.id,
+    title: opening.title,
+    color: opening.color,
+    pgn: opening.pgn,
+    description: opening.description,
+    source: 'bundled',
+    exercisesBySanPly: opening.exercisesBySanPly,
+  });
+}
+
+export async function syncCatalogOpeningInRepertoire(
+  opening: CatalogOpening,
+): Promise<ImportRepertoireOutput> {
+  return importRepertoireFromPgn({
+    id: opening.id,
+    title: opening.title,
+    color: opening.color,
+    pgn: opening.pgn,
+    description: opening.description,
+    source: 'bundled',
+    exercisesBySanPly: opening.exercisesBySanPly,
+  });
+}
+
+export async function addCatalogOpeningsToRepertoire(
+  openings: CatalogOpening[],
+): Promise<{ added: ImportRepertoireOutput[]; skippedCount: number }> {
+  const existingKeys = new Set(await db.repertoires.toCollection().primaryKeys());
+  const added: ImportRepertoireOutput[] = [];
+  let skippedCount = 0;
+
+  for (const opening of openings) {
+    if (existingKeys.has(opening.id)) {
+      skippedCount += 1;
+      continue;
+    }
+    const result = await addCatalogOpeningToRepertoire(opening);
+    existingKeys.add(opening.id);
+    added.push(result);
+  }
+
+  return { added, skippedCount };
+}
+
 let seedPromise: Promise<void> | null = null;
 
 export function ensureSeeded(): Promise<void> {
   if (!seedPromise) {
     seedPromise = (async () => {
-      const count = await db.repertoires.count();
-      if (count > 0) return;
+      try {
+        const alreadySeeded = await getMeta<boolean>('seeded');
+        if (alreadySeeded) return;
 
-      for (const course of STARTER_COURSES) {
-        await importRepertoireFromPgn({
-          id: course.id,
-          title: course.title,
-          color: course.color,
-          pgn: course.pgn,
-          description: course.description,
-          source: 'bundled',
-          exercisesBySanPly: course.exercisesBySanPly,
-        });
+        const count = await db.repertoires.count();
+        if (count > 0) {
+          await setMeta('seeded', true);
+          return;
+        }
+
+        for (const course of STARTER_COURSES) {
+          await addCatalogOpeningToRepertoire(course);
+        }
+        await setMeta('seeded', true);
+      } finally {
+        seedPromise = null;
       }
     })();
   }
@@ -197,11 +301,78 @@ export async function recordCardReview(
 
 export async function updateNodeContent(
   nodeId: string,
-  patch: { comment?: string; exercise?: Exercise },
+  patch: {
+    comment?: string;
+    arrows?: Arrow[];
+    highlights?: Highlight[];
+    exercise?: Exercise;
+  },
 ): Promise<void> {
-  await db.nodes.update(nodeId, {
-    comment: patch.comment?.trim() ? patch.comment.trim() : undefined,
-    exercise: patch.exercise,
+  const updates: Partial<RepertoireNode> = {};
+
+  if ('comment' in patch) {
+    updates.comment = patch.comment?.trim() ? patch.comment.trim() : undefined;
+  }
+
+  if (patch.arrows !== undefined) {
+    const validArrows = patch.arrows.map((a) => ArrowSchema.parse(a));
+    updates.arrows = validArrows.length > 0 ? validArrows : undefined;
+  }
+
+  if (patch.highlights !== undefined) {
+    const validHighlights = patch.highlights.map((h) => HighlightSchema.parse(h));
+    updates.highlights = validHighlights.length > 0 ? validHighlights : undefined;
+  }
+
+  if ('exercise' in patch) {
+    updates.exercise =
+      patch.exercise !== undefined ? ExerciseSchema.parse(patch.exercise) : undefined;
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await db.nodes.update(nodeId, updates);
+  }
+}
+
+export async function resolveRepertoireConflictsInDb(
+  repertoireId: string,
+  keepUciByPositionKey: Record<string, string>,
+): Promise<{ removedNodeCount: number; remainingConflicts: RepertoireConflict[] }> {
+  return db.transaction('rw', [db.nodes, db.cards], async () => {
+    const repNodes = await db.nodes.where('repertoireId').equals(repertoireId).toArray();
+    const keptNodes = pruneConflictingMoves(repNodes, keepUciByPositionKey);
+    const keptIds = new Set(keptNodes.map((n) => n.id));
+    const removedNodes = repNodes.filter((n) => !keptIds.has(n.id));
+
+    if (removedNodes.length > 0) {
+      await db.nodes.bulkDelete(removedNodes.map((n) => n.id));
+
+      const candidateCardKeys = new Set(
+        removedNodes
+          .filter((n) => n.isUserMove)
+          .map((n) => makeCardKey('opening', n.parentPositionKey, n.uci)),
+      );
+
+      if (candidateCardKeys.size > 0) {
+        const remainingNodes = await db.nodes.toArray();
+        const referencedCardKeys = new Set(
+          remainingNodes
+            .filter((n) => n.isUserMove)
+            .map((n) => makeCardKey('opening', n.parentPositionKey, n.uci)),
+        );
+        const orphanCardKeys = Array.from(candidateCardKeys).filter(
+          (key) => !referencedCardKeys.has(key),
+        );
+        if (orphanCardKeys.length > 0) {
+          await db.cards.bulkDelete(orphanCardKeys);
+        }
+      }
+    }
+
+    return {
+      removedNodeCount: removedNodes.length,
+      remainingConflicts: detectRepertoireConflicts(keptNodes),
+    };
   });
 }
 
@@ -286,7 +457,10 @@ export async function exportBackupJson(): Promise<string> {
 }
 
 export async function importBackupJson(rawJson: string): Promise<void> {
-  const parsed = BackupPayloadSchema.parse(JSON.parse(rawJson));
+  if (new TextEncoder().encode(rawJson).byteLength > MAX_BACKUP_BYTES) {
+    throw new Error(`Backup file exceeds maximum allowed size (${MAX_BACKUP_BYTES / (1024 * 1024)} MB).`);
+  }
+  const parsed = BackupPayloadSchema.parse(safeJsonParse(rawJson));
   await db.transaction('rw', [db.repertoires, db.nodes, db.cards, db.reviewLog], async () => {
     await db.repertoires.clear();
     await db.nodes.clear();

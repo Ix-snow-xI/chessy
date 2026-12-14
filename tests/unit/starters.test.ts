@@ -4,10 +4,10 @@ import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 import { RepertoireNodeSchema } from '../../src/core/validation/schemas';
 
 describe('starter courses', () => {
-  it('includes Spanish Opening (White) and Alekhine Defense (Black) with zero warnings or conflicts', () => {
+  it('includes Italian Game (White) and Sicilian Najdorf (Black) with zero warnings or conflicts', () => {
     expect(STARTER_COURSES.map((c) => c.id)).toEqual([
-      'starter-spanish-white',
-      'starter-alekhine-black',
+      'catalog-italian-white',
+      'catalog-sicilian-najdorf-black',
     ]);
 
     for (const course of STARTER_COURSES) {

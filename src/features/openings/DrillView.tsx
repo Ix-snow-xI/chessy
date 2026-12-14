@@ -21,7 +21,7 @@ import {
   pickNextDrillLine,
   type DrillSessionPlan,
 } from '../../core/chess/drillPlanner';
-import { recordCardReview } from '../../data/local/db';
+import { getMeta, recordCardReview, setMeta } from '../../data/local/db';
 import { playSound } from '../../core/sound';
 import { ChessBoard } from '../../components/ChessBoard';
 
@@ -53,11 +53,34 @@ export function DrillView({
   const [stepIndex, setStepIndex] = useState(0);
   const [failedCurrent, setFailedCurrent] = useState(false);
   const [wrongMoveSan, setWrongMoveSan] = useState<string | null>(null);
+  const [resetNonce, setResetNonce] = useState(0);
   const [pendingFeedback, setPendingFeedback] = useState<PendingFeedback | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [completedCount, setCompletedCount] = useState(0);
   const promptStartedAt = useRef<number>(Date.now());
   const cardsRef = useRef(cardsByKey);
   cardsRef.current = cardsByKey;
+  const userToggledModeRef = useRef(false);
+  const submittingRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getMeta<DrillMode>('drillMode').then((saved) => {
+      if (cancelled || userToggledModeRef.current) return;
+      if (saved === 'line-walk' || saved === 'flashcard') {
+        setDrillMode(saved);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleModeChange = (nextMode: DrillMode) => {
+    userToggledModeRef.current = true;
+    setDrillMode(nextMode);
+    void setMeta('drillMode', nextMode);
+  };
 
   const startNextLine = useCallback(
     (skipKeys: Set<string> = new Set()) => {
@@ -76,9 +99,12 @@ export function DrillView({
     [nodes, drillMode],
   );
 
-  // Initialize drill session when repertoire or mode changes
   useEffect(() => {
     setCompletedCount(0);
+  }, [repertoire.id]);
+
+  // Start a drill line when repertoire, nodes, or drill mode changes
+  useEffect(() => {
     startNextLine();
   }, [repertoire.id, startNextLine]);
 
@@ -113,31 +139,47 @@ export function DrillView({
 
   const commitAndAdvance = useCallback(
     async (overrideRating?: ReviewRating) => {
-      if (!pendingFeedback || !plan) return;
-      const rating = overrideRating ?? pendingFeedback.selectedRating;
-      await recordCardReview(pendingFeedback.cardKey, rating, pendingFeedback.durationMs);
-      setCompletedCount((c) => c + 1);
-
-      const nextIdx = stepIndex + 1;
-      const reviewedKey = pendingFeedback.cardKey;
-      setPendingFeedback(null);
-      setFailedCurrent(false);
-      setWrongMoveSan(null);
-
-      // Find next due card on this line, or pick a fresh line
-      let nextDueIdx = -1;
-      for (let i = nextIdx; i < plan.line.length; i++) {
-        if (plan.dueNodeIds.has(plan.line[i].id)) {
-          nextDueIdx = i;
-          break;
+      if (!pendingFeedback || !plan || submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
+      try {
+        const rating = overrideRating ?? pendingFeedback.selectedRating;
+        const updatedCard = await recordCardReview(
+          pendingFeedback.cardKey,
+          rating,
+          pendingFeedback.durationMs,
+        );
+        if (updatedCard) {
+          const nextMap = new Map(cardsRef.current);
+          nextMap.set(updatedCard.cardKey, updatedCard);
+          cardsRef.current = nextMap;
         }
-      }
+        setCompletedCount((c) => c + 1);
 
-      if (nextDueIdx !== -1) {
-        setStepIndex(drillMode === 'flashcard' ? nextDueIdx : nextIdx);
-      } else {
-        // Small tick so Dexie live query catches up; also skip just-reviewed key if Again was scheduled immediately
-        startNextLine(rating === 1 ? new Set() : new Set([reviewedKey]));
+        const nextIdx = stepIndex + 1;
+        const reviewedKey = pendingFeedback.cardKey;
+        setPendingFeedback(null);
+        setFailedCurrent(false);
+        setWrongMoveSan(null);
+
+        // Find next due card on this line, or pick a fresh line
+        let nextDueIdx = -1;
+        for (let i = nextIdx; i < plan.line.length; i++) {
+          if (plan.dueNodeIds.has(plan.line[i].id)) {
+            nextDueIdx = i;
+            break;
+          }
+        }
+
+        if (nextDueIdx !== -1) {
+          setStepIndex(drillMode === 'flashcard' ? nextDueIdx : nextIdx);
+        } else {
+          // Small tick so Dexie live query catches up; also skip just-reviewed key if Again was scheduled immediately
+          startNextLine(rating === 1 ? new Set() : new Set([reviewedKey]));
+        }
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
       }
     },
     [pendingFeedback, plan, stepIndex, drillMode, startNextLine],
@@ -199,6 +241,7 @@ export function DrillView({
       playSound('wrong');
       setFailedCurrent(true);
       setWrongMoveSan(san);
+      setResetNonce((n) => n + 1);
     }
   };
 
@@ -298,6 +341,7 @@ export function DrillView({
           lastMove={lastMove}
           arrows={arrows}
           highlights={highlights}
+          resetNonce={resetNonce}
           onMove={handleBoardMove}
         />
 
@@ -306,7 +350,7 @@ export function DrillView({
           <div className="flex items-center gap-1 rounded-lg bg-zinc-950 p-1">
             <button
               type="button"
-              onClick={() => setDrillMode('line-walk')}
+              onClick={() => handleModeChange('line-walk')}
               className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 drillMode === 'line-walk'
                   ? 'bg-zinc-800 text-emerald-400'
@@ -318,7 +362,7 @@ export function DrillView({
             </button>
             <button
               type="button"
-              onClick={() => setDrillMode('flashcard')}
+              onClick={() => handleModeChange('flashcard')}
               className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 drillMode === 'flashcard'
                   ? 'bg-zinc-800 text-emerald-400'
@@ -388,15 +432,17 @@ export function DrillView({
                   <span className="text-[11px] text-zinc-500">Override:</span>
                   <button
                     type="button"
+                    disabled={submitting}
                     onClick={() => void commitAndAdvance(2)}
-                    className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-amber-300 hover:border-amber-500"
+                    className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-amber-300 hover:border-amber-500 disabled:opacity-50"
                   >
                     Hard <kbd className="ml-1 rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">2</kbd>
                   </button>
                   <button
                     type="button"
+                    disabled={submitting}
                     onClick={() => void commitAndAdvance(4)}
-                    className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-sky-300 hover:border-sky-500"
+                    className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-sky-300 hover:border-sky-500 disabled:opacity-50"
                   >
                     Easy <kbd className="ml-1 rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">4</kbd>
                   </button>
@@ -409,8 +455,9 @@ export function DrillView({
 
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => void commitAndAdvance()}
-                className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
               >
                 Continue
                 <ArrowRight className="h-3.5 w-3.5" />

@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import { positionKey } from '../chess/positionKey';
 import type { ImportedGame } from '../games/gameFetcher';
+import { assertSafeUciFen } from '../validation/security';
 
 export interface MultiPvLine {
   multipv: number;
@@ -26,11 +27,19 @@ export interface EngineEvaluator {
   terminate(): void;
 }
 
+export class ScanCancelledError extends Error {
+  constructor(message = 'Stockfish scan cancelled.') {
+    super(message);
+    this.name = 'ScanCancelledError';
+  }
+}
+
 /**
  * Parses a UCI "info" line containing multipv, score (cp or mate), and pv.
  */
 export function parseUciInfoLine(line: string): MultiPvLine | null {
   if (!line.startsWith('info ') || !line.includes(' pv ')) return null;
+  if (/\b(upperbound|lowerbound)\b/.test(line)) return null;
   const mpvMatch = /\bmultipv\s+(\d+)/.exec(line);
   const cpMatch = /\bscore\s+cp\s+(-?\d+)/.exec(line);
   const mateMatch = /\bscore\s+mate\s+(-?\d+)/.exec(line);
@@ -62,38 +71,68 @@ export function parseUciInfoLine(line: string): MultiPvLine | null {
 export class StockfishWorkerEngine implements EngineEvaluator {
   private worker: Worker;
   private readyPromise: Promise<void>;
+  private terminated = false;
+  private readyReject: ((reason?: unknown) => void) | null = null;
+  private activeReject: ((reason?: unknown) => void) | null = null;
 
   constructor(workerUrl = '/engine/stockfish-19-lite-single.js') {
     this.worker = new Worker(workerUrl);
     this.readyPromise = new Promise<void>((resolve, reject) => {
+      this.readyReject = reject;
+      const cleanupInit = () => {
+        this.worker.removeEventListener('message', onMsg);
+        this.worker.removeEventListener('message', onReady);
+        this.worker.removeEventListener('error', onErr);
+        if (this.readyReject === reject) {
+          this.readyReject = null;
+        }
+      };
+      const onReady = (ev: MessageEvent) => {
+        if (String(ev.data ?? '').includes('readyok')) {
+          cleanupInit();
+          resolve();
+        }
+      };
       const onMsg = (e: MessageEvent) => {
         const text = String(e.data ?? '');
         if (text.includes('uciok')) {
           this.worker.removeEventListener('message', onMsg);
           this.worker.postMessage('isready');
-          const onReady = (ev: MessageEvent) => {
-            if (String(ev.data ?? '').includes('readyok')) {
-              this.worker.removeEventListener('message', onReady);
-              resolve();
-            }
-          };
           this.worker.addEventListener('message', onReady);
         }
       };
+      const onErr = (err: ErrorEvent) => {
+        cleanupInit();
+        reject(err.error instanceof Error ? err.error : new Error(err.message || 'Stockfish worker failed to start.'));
+      };
       this.worker.addEventListener('message', onMsg);
-      this.worker.addEventListener('error', (err) => reject(err), { once: true });
+      this.worker.addEventListener('error', onErr, { once: true });
       this.worker.postMessage('uci');
     });
+    // Prevent unhandled rejection if terminate() is called before evaluate() awaits readyPromise
+    this.readyPromise.catch(() => {});
   }
 
   async evaluate(
     fen: string,
     opts: { depth: number; multiPv: number },
   ): Promise<MultiPvLine[]> {
+    if (this.terminated) {
+      throw new ScanCancelledError();
+    }
     await this.readyPromise;
+    if (this.terminated) {
+      throw new ScanCancelledError();
+    }
 
-    return new Promise<MultiPvLine[]>((resolve) => {
+    return new Promise<MultiPvLine[]>((resolve, reject) => {
       const latestByPv = new Map<number, MultiPvLine>();
+
+      const cleanup = () => {
+        this.worker.removeEventListener('message', onMsg);
+        this.worker.removeEventListener('error', onErr);
+        this.activeReject = null;
+      };
 
       const onMsg = (e: MessageEvent) => {
         const text = String(e.data ?? '');
@@ -103,20 +142,46 @@ export class StockfishWorkerEngine implements EngineEvaluator {
             latestByPv.set(parsed.multipv, parsed);
           }
         } else if (text.startsWith('bestmove ')) {
-          this.worker.removeEventListener('message', onMsg);
+          cleanup();
           const sorted = Array.from(latestByPv.values()).sort((a, b) => a.multipv - b.multipv);
           resolve(sorted);
         }
       };
 
+      const onErr = (err: ErrorEvent) => {
+        cleanup();
+        reject(err.error instanceof Error ? err.error : new Error(err.message || 'Stockfish worker error.'));
+      };
+
+      this.activeReject = (reason?: unknown) => {
+        cleanup();
+        reject(reason);
+      };
+
+      const safeFen = assertSafeUciFen(fen);
+      const safeDepth = Math.max(1, Math.min(30, Math.trunc(opts.depth)));
+      const safeMultiPv = Math.max(1, Math.min(10, Math.trunc(opts.multiPv)));
+
       this.worker.addEventListener('message', onMsg);
-      this.worker.postMessage(`setoption name MultiPV value ${opts.multiPv}`);
-      this.worker.postMessage(`position fen ${fen}`);
-      this.worker.postMessage(`go depth ${opts.depth}`);
+      this.worker.addEventListener('error', onErr, { once: true });
+      this.worker.postMessage(`setoption name MultiPV value ${safeMultiPv}`);
+      this.worker.postMessage(`position fen ${safeFen}`);
+      this.worker.postMessage(`go depth ${safeDepth}`);
     });
   }
 
   terminate(): void {
+    if (this.terminated) return;
+    this.terminated = true;
+    const cancelErr = new ScanCancelledError();
+    if (this.readyReject) {
+      const rej = this.readyReject;
+      this.readyReject = null;
+      rej(cancelErr);
+    }
+    if (this.activeReject) {
+      this.activeReject(cancelErr);
+    }
     this.worker.terminate();
   }
 }
@@ -178,10 +243,23 @@ export async function scanGameForBlunders(
   const maxFindings = opts.maxFindings ?? 6;
 
   const loaded = new Chess();
-  loaded.loadPgn(game.pgn);
+  try {
+    loaded.loadPgn(game.pgn);
+  } catch {
+    throw new Error('Invalid game PGN.');
+  }
   const history = loaded.history({ verbose: true });
+  if (history.length === 0) {
+    throw new Error('Invalid game PGN.');
+  }
 
-  const replay = new Chess();
+  const startFen = loaded.getHeaders().FEN;
+  let replay: Chess;
+  try {
+    replay = startFen ? new Chess(startFen) : new Chess();
+  } catch {
+    throw new Error('Invalid game PGN.');
+  }
   const findings: BlunderFinding[] = [];
 
   for (let i = 0; i < history.length; i++) {
@@ -217,6 +295,8 @@ export async function scanGameForBlunders(
               afterChess.move(mv);
               if (afterChess.isCheckmate()) {
                 playedCp = 10000;
+              } else if (afterChess.isStalemate()) {
+                playedCp = 0;
               } else {
                 const afterLines = await engine.evaluate(afterChess.fen(), {
                   depth: Math.max(8, depth - 2),
@@ -231,8 +311,11 @@ export async function scanGameForBlunders(
             }
 
             const evalDropCp = best.scoreCp - playedCp;
-            // Ignore blunders that still leave user completely crushing (+600cp)
-            if (evalDropCp >= blunderThresholdCp && playedCp < 550) {
+            // Flag >=threshold drops (unless still +5.50+) or any missed forced mate
+            if (
+              (evalDropCp >= blunderThresholdCp && playedCp < 550) ||
+              (best.scoreCp >= 9000 && playedCp < 9000)
+            ) {
               const acceptedUcis = lines
                 .filter((l) => best.scoreCp - l.scoreCp <= acceptableGapCp)
                 .map((l) => l.bestMoveUci);

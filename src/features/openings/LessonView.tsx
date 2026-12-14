@@ -11,7 +11,14 @@ import {
   Save,
   X,
 } from 'lucide-react';
-import type { Exercise, Repertoire, RepertoireNode } from '../../core/validation/schemas';
+import type {
+  AnnotationColor,
+  Arrow,
+  Exercise,
+  Highlight,
+  Repertoire,
+  RepertoireNode,
+} from '../../core/validation/schemas';
 import { positionKeyToFen, START_FEN } from '../../core/chess/positionKey';
 import { getPathToNode } from '../../core/chess/drillPlanner';
 import { updateNodeContent } from '../../data/local/db';
@@ -28,10 +35,18 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [draftComment, setDraftComment] = useState('');
+  const [draftArrows, setDraftArrows] = useState<Arrow[]>([]);
+  const [arrowFrom, setArrowFrom] = useState('');
+  const [arrowTo, setArrowTo] = useState('');
+  const [arrowColor, setArrowColor] = useState<AnnotationColor>('green');
+  const [draftHighlights, setDraftHighlights] = useState<Highlight[]>([]);
+  const [highlightSquare, setHighlightSquare] = useState('');
+  const [highlightColor, setHighlightColor] = useState<AnnotationColor>('green');
   const [draftPrompt, setDraftPrompt] = useState('');
   const [draftChoices, setDraftChoices] = useState('');
   const [draftAnswerIdx, setDraftAnswerIdx] = useState(0);
   const [draftExplanation, setDraftExplanation] = useState('');
+  const [editorError, setEditorError] = useState<string | null>(null);
 
   // Reset position when switching repertoires
   useEffect(() => {
@@ -77,19 +92,68 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
   const openEditor = () => {
     if (!currentNode) return;
     setDraftComment(currentNode.comment ?? '');
+    setDraftArrows(currentNode.arrows ?? []);
+    setArrowFrom('');
+    setArrowTo('');
+    setArrowColor('green');
+    setDraftHighlights(currentNode.highlights ?? []);
+    setHighlightSquare('');
+    setHighlightColor('green');
     setDraftPrompt(currentNode.exercise?.prompt ?? '');
     setDraftChoices(currentNode.exercise?.choices.join('\n') ?? '');
     setDraftAnswerIdx(currentNode.exercise?.answerIndex ?? 0);
     setDraftExplanation(currentNode.exercise?.explanation ?? '');
+    setEditorError(null);
     setEditing(true);
   };
 
+  const addDraftArrow = () => {
+    setEditorError(null);
+    const from = arrowFrom.trim().toLowerCase();
+    const to = arrowTo.trim().toLowerCase();
+    if (!/^[a-h][1-8]$/.test(from) || !/^[a-h][1-8]$/.test(to) || from === to) {
+      setEditorError('Arrow requires valid distinct squares (e.g. e2 and e4).');
+      return;
+    }
+    setDraftArrows((prev) => [
+      ...prev.filter((a) => !(a.from === from && a.to === to)),
+      { from, to, color: arrowColor },
+    ]);
+    setArrowFrom('');
+    setArrowTo('');
+  };
+
+  const addDraftHighlight = () => {
+    setEditorError(null);
+    const square = highlightSquare.trim().toLowerCase();
+    if (!/^[a-h][1-8]$/.test(square)) {
+      setEditorError('Highlight requires a valid square (e.g. d5).');
+      return;
+    }
+    setDraftHighlights((prev) => [
+      ...prev.filter((h) => h.square !== square),
+      { square, color: highlightColor },
+    ]);
+    setHighlightSquare('');
+  };
+
+  const parsedDraftChoices = useMemo(
+    () =>
+      draftChoices
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [draftChoices],
+  );
+
   const saveEditor = async () => {
     if (!currentNode) return;
-    const choices = draftChoices
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    setEditorError(null);
+    const choices = parsedDraftChoices;
+    if (draftPrompt.trim() && choices.length < 2) {
+      setEditorError('Check question requires at least 2 non-empty choices.');
+      return;
+    }
     let exercise: Exercise | undefined;
     if (draftPrompt.trim() && choices.length >= 2) {
       exercise = {
@@ -99,7 +163,12 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
         explanation: draftExplanation.trim() || 'Review this position carefully.',
       };
     }
-    await updateNodeContent(currentNode.id, { comment: draftComment, exercise });
+    await updateNodeContent(currentNode.id, {
+      comment: draftComment,
+      arrows: draftArrows,
+      highlights: draftHighlights,
+      exercise,
+    });
     setEditing(false);
   };
 
@@ -161,8 +230,8 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
           orientation={repertoire.color}
           interactive={nextChildren.length > 0}
           lastMove={lastMove}
-          arrows={currentNode?.arrows}
-          highlights={currentNode?.highlights}
+          arrows={editing ? draftArrows : currentNode?.arrows}
+          highlights={editing ? draftHighlights : currentNode?.highlights}
           onMove={handleBoardMove}
         />
         <div className="flex w-full max-w-[600px] items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2">
@@ -282,6 +351,157 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
                     />
                   </div>
                   <div className="border-t border-zinc-800 pt-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Board Arrows
+                      </span>
+                      {draftArrows.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setDraftArrows([])}
+                          className="text-[11px] text-zinc-400 hover:text-rose-300"
+                        >
+                          Clear Arrows
+                        </button>
+                      )}
+                    </div>
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={arrowFrom}
+                        onChange={(e) => setArrowFrom(e.target.value)}
+                        placeholder="From (e2)"
+                        aria-label="Arrow from square"
+                        maxLength={2}
+                        className="w-20 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={arrowTo}
+                        onChange={(e) => setArrowTo(e.target.value)}
+                        placeholder="To (e4)"
+                        aria-label="Arrow to square"
+                        maxLength={2}
+                        className="w-20 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                      />
+                      <select
+                        value={arrowColor}
+                        onChange={(e) => setArrowColor(e.target.value as AnnotationColor)}
+                        aria-label="Arrow color"
+                        className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                      >
+                        <option value="green">Green</option>
+                        <option value="red">Red</option>
+                        <option value="yellow">Yellow</option>
+                        <option value="blue">Blue</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={addDraftArrow}
+                        className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+                      >
+                        Add Arrow
+                      </button>
+                    </div>
+                    {draftArrows.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {draftArrows.map((a) => (
+                          <span
+                            key={`${a.from}-${a.to}-${a.color}`}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-200"
+                          >
+                            <span className="capitalize text-zinc-400">{a.color}</span>
+                            {a.from}→{a.to}
+                            <button
+                              type="button"
+                              aria-label={`Remove arrow ${a.from} to ${a.to}`}
+                              onClick={() =>
+                                setDraftArrows((prev) =>
+                                  prev.filter((item) => !(item.from === a.from && item.to === a.to)),
+                                )
+                              }
+                              className="text-zinc-500 hover:text-rose-400"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border-t border-zinc-800 pt-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Square Highlights
+                      </span>
+                      {draftHighlights.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setDraftHighlights([])}
+                          className="text-[11px] text-zinc-400 hover:text-rose-300"
+                        >
+                          Clear Highlights
+                        </button>
+                      )}
+                    </div>
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={highlightSquare}
+                        onChange={(e) => setHighlightSquare(e.target.value)}
+                        placeholder="Square (d5)"
+                        aria-label="Highlight square"
+                        maxLength={2}
+                        className="w-24 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                      />
+                      <select
+                        value={highlightColor}
+                        onChange={(e) => setHighlightColor(e.target.value as AnnotationColor)}
+                        aria-label="Highlight color"
+                        className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
+                      >
+                        <option value="green">Green</option>
+                        <option value="red">Red</option>
+                        <option value="yellow">Yellow</option>
+                        <option value="blue">Blue</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={addDraftHighlight}
+                        className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+                      >
+                        Add Highlight
+                      </button>
+                    </div>
+                    {draftHighlights.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {draftHighlights.map((h) => (
+                          <span
+                            key={`${h.square}-${h.color}`}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-200"
+                          >
+                            <span className="capitalize text-zinc-400">{h.color}</span>
+                            {h.square}
+                            <button
+                              type="button"
+                              aria-label={`Remove highlight ${h.square}`}
+                              onClick={() =>
+                                setDraftHighlights((prev) =>
+                                  prev.filter((item) => item.square !== h.square),
+                                )
+                              }
+                              className="text-zinc-500 hover:text-rose-400"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border-t border-zinc-800 pt-3">
                     <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                       Optional Quick Check Question
                     </div>
@@ -299,16 +519,33 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
                       placeholder="One answer choice per line (min 2)"
                       className="mb-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
                     />
-                    <div className="mb-2 flex items-center gap-2">
-                      <label className="text-[11px] text-zinc-400">Correct choice # (0-based):</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={draftAnswerIdx}
-                        onChange={(e) => setDraftAnswerIdx(Number(e.target.value))}
-                        className="w-16 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100"
-                      />
-                    </div>
+                    {parsedDraftChoices.length > 0 && (
+                      <div className="mb-2 space-y-1">
+                        <div className="text-[11px] text-zinc-400">Correct choice:</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {parsedDraftChoices.map((choice, idx) => {
+                            const selected =
+                              Math.min(Math.max(0, draftAnswerIdx), parsedDraftChoices.length - 1) ===
+                              idx;
+                            return (
+                              <button
+                                key={`${idx}-${choice}`}
+                                type="button"
+                                onClick={() => setDraftAnswerIdx(idx)}
+                                className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                                  selected
+                                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
+                                    : 'border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                                }`}
+                              >
+                                Choice {idx + 1}: {choice.slice(0, 24)}
+                                {choice.length > 24 ? '…' : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <input
                       type="text"
                       value={draftExplanation}
@@ -317,6 +554,11 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
                       className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
+                  {editorError && (
+                    <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                      {editorError}
+                    </div>
+                  )}
                   <div className="flex justify-end">
                     <button
                       type="button"
@@ -368,7 +610,7 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
                 }
                 return (
                   <button
-                    key={choice}
+                    key={`${idx}-${choice}`}
                     type="button"
                     onClick={() => setSelectedChoice(idx)}
                     className={`flex w-full items-center justify-between rounded-lg border px-3.5 py-2.5 text-left text-sm transition ${style}`}
