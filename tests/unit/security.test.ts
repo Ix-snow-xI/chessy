@@ -9,7 +9,14 @@ import {
   sanitizeGameUrl,
   validateUsername,
 } from '../../src/core/validation/security';
-import { BackupPayloadSchema, ExerciseSchema } from '../../src/core/validation/schemas';
+import {
+  BackupPayloadSchema,
+  CardKindSchema,
+  ExerciseSchema,
+  PuzzlePackFileSchema,
+  PuzzlePackSchema,
+  PuzzleRecordSchema,
+} from '../../src/core/validation/schemas';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 
 describe('security validators', () => {
@@ -172,5 +179,74 @@ describe('schema & parser integrity bounds', () => {
     const result = importPgnToNodes(`1. e4 ${deepOpen}1. d4${deepClose} e5`, 'rep-deep', 'w');
     expect(result.nodes.length).toBeGreaterThanOrEqual(2);
     expect(result.warnings.some((w) => w.includes('nested deeper'))).toBe(true);
+  });
+
+  it('validates puzzle schemas, unsafe FEN rejection, and v1 backup compatibility', () => {
+    expect(CardKindSchema.parse('puzzle')).toBe('puzzle');
+
+    const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const pack = PuzzlePackSchema.parse({
+      id: 'pack-1',
+      title: 'Tactics 101',
+      source: 'bundled',
+      puzzleCount: 1,
+      chapters: ['Forks'],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    const puzzle = PuzzleRecordSchema.parse({
+      id: 'puz-1',
+      packId: pack.id,
+      number: 1,
+      chapter: 'Forks',
+      fen: startFen,
+      positionKey: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -',
+      sideToMove: 'w',
+      prompt: 'White to move',
+      solutionUcis: ['e2e4'],
+      solutionSans: ['e4'],
+      altUcisByPly: { '0': ['d2d4'] },
+    });
+    expect(puzzle.status).toBe('unsolved');
+
+    expect(() =>
+      PuzzleRecordSchema.parse({ ...puzzle, fen: `${startFen}\nquit` }),
+    ).toThrow(/Invalid or unsafe FEN/);
+
+    const packFile = PuzzlePackFileSchema.parse({
+      title: 'Portable Pack',
+      puzzles: [
+        {
+          fen: startFen,
+          moves: [{ san: 'e4', uci: 'e2e4', altSans: ['d4'], altUcis: ['d2d4'] }],
+        },
+      ],
+    });
+    expect(packFile.version).toBe(1);
+
+    const v1Parsed = BackupPayloadSchema.parse({
+      version: 1,
+      exportedAt: '2026-01-01T00:00:00.000Z',
+      repertoires: [],
+      nodes: [],
+      cards: [],
+      reviewLog: [],
+    });
+    expect(v1Parsed.puzzlePacks).toEqual([]);
+    expect(v1Parsed.puzzles).toEqual([]);
+
+    expect(() =>
+      BackupPayloadSchema.parse({
+        version: 1,
+        exportedAt: '2026-01-01T00:00:00.000Z',
+        repertoires: [],
+        nodes: [],
+        cards: [],
+        reviewLog: [],
+        puzzlePacks: [],
+        puzzles: [puzzle],
+      }),
+    ).toThrow(/Orphan puzzle/);
   });
 });

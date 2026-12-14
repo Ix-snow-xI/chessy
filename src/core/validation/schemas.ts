@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { isAllowedGameUrl, MAX_COMMENT_LENGTH } from './security';
+import { isAllowedGameUrl, isSafeUciFen, MAX_COMMENT_LENGTH } from './security';
+
+const UciMoveSchema = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
+const SanMoveSchema = z.string().min(1).max(20);
+const SafeFenSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine(isSafeUciFen, 'Invalid or unsafe FEN');
 
 export const BoardColorSchema = z.enum(['w', 'b']);
 export type BoardColor = z.infer<typeof BoardColorSchema>;
@@ -65,8 +73,79 @@ export const RepertoireNodeSchema = z.object({
 });
 export type RepertoireNode = z.infer<typeof RepertoireNodeSchema>;
 
-export const CardKindSchema = z.enum(['opening', 'mistake']);
+export const CardKindSchema = z.enum(['opening', 'mistake', 'puzzle']);
 export type CardKind = z.infer<typeof CardKindSchema>;
+
+export const PuzzleMoveSchema = z.object({
+  uci: UciMoveSchema.optional(),
+  san: SanMoveSchema,
+  altSans: z.array(SanMoveSchema).max(32).optional(),
+  altUcis: z.array(UciMoveSchema).max(32).optional(),
+});
+export type PuzzleMove = z.infer<typeof PuzzleMoveSchema>;
+
+export const PuzzleStatusSchema = z.enum(['unsolved', 'solved', 'failed']);
+export type PuzzleStatus = z.infer<typeof PuzzleStatusSchema>;
+
+export const PuzzleRecordSchema = z.object({
+  id: z.string().min(1).max(128),
+  packId: z.string().min(1).max(128),
+  number: z.number().int().positive().max(100_000),
+  chapter: z.string().min(1).max(200),
+  fen: SafeFenSchema,
+  positionKey: z.string().min(1).max(128),
+  sideToMove: BoardColorSchema,
+  prompt: z.string().min(1).max(1000),
+  solutionUcis: z.array(UciMoveSchema).min(1).max(64),
+  solutionSans: z.array(SanMoveSchema).min(1).max(64),
+  altUcisByPly: z
+    .record(z.string().regex(/^\d{1,3}$/), z.array(UciMoveSchema).min(1).max(32))
+    .refine((r) => Object.keys(r).length <= 64, 'Too many alternate ply entries')
+    .optional(),
+  explanation: z.string().max(MAX_COMMENT_LENGTH).optional(),
+  themes: z.array(z.string().min(1).max(64)).max(32).optional(),
+  pageRef: z.string().min(1).max(64).optional(),
+  status: PuzzleStatusSchema.default('unsolved'),
+  lastAttemptedAt: z.string().max(64).optional(),
+});
+export type PuzzleRecord = z.infer<typeof PuzzleRecordSchema>;
+
+export const PuzzlePackSchema = z.object({
+  id: z.string().min(1).max(128),
+  title: z.string().min(1).max(200),
+  author: z.string().min(1).max(200).optional(),
+  description: z.string().max(2000).optional(),
+  source: z.enum(['bundled', 'imported']),
+  puzzleCount: z.number().int().nonnegative().max(50_000),
+  chapters: z.array(z.string().min(1).max(200)).max(500),
+  createdAt: z.string().max(64),
+  updatedAt: z.string().max(64),
+});
+export type PuzzlePack = z.infer<typeof PuzzlePackSchema>;
+
+export const PuzzlePackFilePuzzleSchema = z.object({
+  id: z.string().min(1).max(128).optional(),
+  number: z.number().int().positive().max(100_000).optional(),
+  chapter: z.string().min(1).max(200).optional(),
+  fen: SafeFenSchema,
+  prompt: z.string().min(1).max(1000).optional(),
+  moves: z.array(PuzzleMoveSchema).min(1).max(64),
+  explanation: z.string().max(MAX_COMMENT_LENGTH).optional(),
+  themes: z.array(z.string().min(1).max(64)).max(32).optional(),
+  pageRef: z.string().min(1).max(64).optional(),
+});
+export type PuzzlePackFilePuzzle = z.infer<typeof PuzzlePackFilePuzzleSchema>;
+
+export const PuzzlePackFileSchema = z.object({
+  version: z.literal(1).default(1),
+  id: z.string().min(1).max(128).optional(),
+  title: z.string().min(1).max(200),
+  author: z.string().min(1).max(200).optional(),
+  description: z.string().max(2000).optional(),
+  chapters: z.array(z.string().min(1).max(200)).max(500).optional(),
+  puzzles: z.array(PuzzlePackFilePuzzleSchema).min(1).max(50_000),
+});
+export type PuzzlePackFile = z.infer<typeof PuzzlePackFileSchema>;
 
 export const ReviewRatingSchema = z.union([
   z.literal(1),
@@ -130,6 +209,8 @@ export const BackupPayloadSchema = z
     nodes: z.array(RepertoireNodeSchema).max(50_000),
     cards: z.array(CardRecordSchema).max(50_000),
     reviewLog: z.array(ReviewEventSchema).max(200_000),
+    puzzlePacks: z.array(PuzzlePackSchema).max(200).default([]),
+    puzzles: z.array(PuzzleRecordSchema).max(50_000).default([]),
   })
   .superRefine((data, ctx) => {
     const repIds = new Set(data.repertoires.map((r) => r.id));
@@ -139,6 +220,17 @@ export const BackupPayloadSchema = z
           code: z.ZodIssueCode.custom,
           path: ['nodes', i, 'repertoireId'],
           message: `Orphan node references unknown repertoireId "${data.nodes[i].repertoireId}"`,
+        });
+        break;
+      }
+    }
+    const packIds = new Set(data.puzzlePacks.map((p) => p.id));
+    for (let i = 0; i < data.puzzles.length; i++) {
+      if (!packIds.has(data.puzzles[i].packId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['puzzles', i, 'packId'],
+          message: `Orphan puzzle references unknown packId "${data.puzzles[i].packId}"`,
         });
         break;
       }

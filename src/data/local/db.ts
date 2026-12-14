@@ -451,6 +451,8 @@ export async function exportBackupJson(): Promise<string> {
     nodes,
     cards,
     reviewLog,
+    puzzlePacks: [],
+    puzzles: [],
   };
 
   return JSON.stringify(payload, null, 2);

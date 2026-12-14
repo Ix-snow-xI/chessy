@@ -3,6 +3,7 @@ export const MAX_PGN_NODES = 5_000;
 export const MAX_PGN_NESTING_DEPTH = 32;
 export const MAX_COMMENT_LENGTH = 4_000;
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_PUZZLE_PACK_BYTES = 5 * 1024 * 1024; // 5 MB
 export const FETCH_TIMEOUT_MS = 15_000;
 export const MAX_FETCH_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -116,9 +117,19 @@ export async function readResponseTextWithLimit(res: Response, maxBytes: number)
   return text;
 }
 
+export function isSafeUciFen(fen: string): boolean {
+  const trimmed = fen.trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= 128 &&
+    !/[\r\n\0]/.test(trimmed) &&
+    SAFE_UCI_FEN_RE.test(trimmed)
+  );
+}
+
 export function assertSafeUciFen(fen: string): string {
   const trimmed = fen.trim();
-  if (trimmed.length > 128 || /[\r\n\0]/.test(trimmed) || !SAFE_UCI_FEN_RE.test(trimmed)) {
+  if (!isSafeUciFen(trimmed)) {
     throw new Error('Invalid or unsafe FEN passed to engine.');
   }
   return trimmed;

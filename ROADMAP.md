@@ -3,7 +3,7 @@
 ## Tasks
 
 ### Phase 1 — Schemas & Core Puzzle Domain
-- [ ] **T01 — Extend Zod schemas for puzzles and backup payload**
+- [x] **T01 — Extend Zod schemas for puzzles and backup payload**
   - Files: `src/core/validation/schemas.ts`, `src/core/validation/security.ts`
   - Spec: Add `'puzzle'` to `CardKindSchema`. Add `PuzzleMoveSchema` (`{ uci?, san, altSans?, altUcis? }`), `PuzzleRecordSchema` (`id`, `packId`, `number`, `chapter`, `fen`, `positionKey`, `sideToMove`, `prompt`, `solutionUcis`, `solutionSans`, `altUcisByPly?`, `explanation?`, `themes?`, `pageRef?`, `status: 'unsolved' | 'solved' | 'failed'`, `lastAttemptedAt?`), `PuzzlePackSchema` (`id`, `title`, `author?`, `description?`, `source: 'bundled' | 'imported'`, `puzzleCount`, `chapters`, `createdAt`, `updatedAt`), and `PuzzlePackFileSchema` (portable JSON format). Update `BackupPayloadSchema` with optional `puzzlePacks` (max 200, default `[]`) and `puzzles` (max 50_000, default `[]`) so v1 backups remain 100% compatible. Enforce strict string/array bounds matching `security.ts`.
   - Done: `npm run build` and `npm test` pass with new schemas exported and typed.
