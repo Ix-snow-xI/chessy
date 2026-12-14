@@ -7,7 +7,7 @@ Local-first, zero-backend chess opening & personal mistake trainer built with Re
 - **Guided Lesson Mode**: Step through annotated opening trees with explanations, Lichess-style arrows/highlights (`[%cal]`/`[%csl]`), variation switcher, interactive check questions, and inline note/exercise editing.
 - **Hybrid FSRS Drill Mode**: Fast auto-replay (`Line-Walk`) or instant `Flashcard Jump` with auto-graded FSRS spaced repetition (`1st try = Good`, `mistake/hint = Again`, optional `Hard`/`Easy` override).
 - **Starter Repertoires**: Spanish Opening (Ruy Lopez) for White and Alekhine's Defense for Black, plus PGN import with repertoire conflict detection.
-- **Personal Game Mistake-Loop**: Fetch recent games from Chess.com (`fulmine-giallo`) or Lichess (`fulmine_giallo`) or paste PGNs, detect opening-book deviations and Stockfish WASM blunders (`>= 200cp`, MultiPV=3), and drill them as FSRS Mistake Cards.
+- **Personal Game Mistake-Loop**: Fetch recent games from Chess.com (`YOUR-NICKNAME`) or Lichess (`YOUR-NICKNAME`) or paste PGNs, detect opening-book deviations and Stockfish WASM blunders (`>= 200cp`, MultiPV=3), and drill them as FSRS Mistake Cards.
 - **Local-First & Portable**: All data stays in IndexedDB with 1-click JSON backup/restore.
 
 ## Quick Start
