@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Chess } from 'chess.js';
 import { z } from 'zod';
 
@@ -118,7 +119,145 @@ function checkPromptSideToMove(prompt, turn) {
   return null;
 }
 
-function validatePack(raw) {
+function validateChessPuzzle(puzzle, puzzleNumber) {
+  const pageRef = puzzle.pageRef;
+  let chess;
+  try {
+    chess = new Chess(puzzle.fen);
+  } catch (err) {
+    return {
+      ok: false,
+      error: {
+        puzzleNumber,
+        pageRef,
+        reason: err instanceof Error ? `Invalid FEN: ${err.message}` : 'Invalid FEN.',
+      },
+    };
+  }
+
+  const turn = chess.turn();
+  if (turn !== 'w' && turn !== 'b') {
+    return {
+      ok: false,
+      error: { puzzleNumber, pageRef, reason: `Invalid side-to-move "${turn}".` },
+    };
+  }
+
+  const sideMismatch = checkPromptSideToMove(puzzle.prompt, turn);
+  if (sideMismatch) {
+    return { ok: false, error: { puzzleNumber, pageRef, reason: sideMismatch } };
+  }
+
+  const normalizedMoves = [];
+  for (let ply = 0; ply < puzzle.moves.length; ply++) {
+    const moveSpec = puzzle.moves[ply];
+    const currentFen = chess.fen();
+
+    let mainMove = null;
+    try {
+      mainMove = chess.move(moveSpec.san);
+    } catch {
+      mainMove = null;
+    }
+
+    if (!mainMove) {
+      return {
+        ok: false,
+        error: {
+          puzzleNumber,
+          pageRef,
+          reason: `Illegal SAN move "${moveSpec.san}" at ply ${ply + 1}.`,
+        },
+      };
+    }
+
+    const mainUci = `${mainMove.from}${mainMove.to}${mainMove.promotion ?? ''}`;
+    if (moveSpec.uci && moveSpec.uci !== mainUci) {
+      return {
+        ok: false,
+        error: {
+          puzzleNumber,
+          pageRef,
+          reason: `Move UCI "${moveSpec.uci}" does not match SAN "${moveSpec.san}" (${mainUci}) at ply ${ply + 1}.`,
+        },
+      };
+    }
+
+    for (const altUci of moveSpec.altUcis ?? []) {
+      if (!tryMoveUci(currentFen, altUci)) {
+        return {
+          ok: false,
+          error: {
+            puzzleNumber,
+            pageRef,
+            reason: `Illegal alternate UCI move "${altUci}" at ply ${ply + 1}.`,
+          },
+        };
+      }
+    }
+
+    for (const altSan of moveSpec.altSans ?? []) {
+      if (!tryMoveSan(currentFen, altSan)) {
+        return {
+          ok: false,
+          error: {
+            puzzleNumber,
+            pageRef,
+            reason: `Illegal alternate SAN move "${altSan}" at ply ${ply + 1}.`,
+          },
+        };
+      }
+    }
+
+    normalizedMoves.push({
+      ...moveSpec,
+      san: mainMove.san,
+      uci: moveSpec.uci ?? mainUci,
+    });
+  }
+
+  return {
+    ok: true,
+    puzzle: {
+      ...puzzle,
+      moves: normalizedMoves,
+    },
+  };
+}
+
+export function validatePuzzleCandidate(rawPuzzle, fallbackNumber = 1) {
+  const parsed = PuzzlePackFilePuzzleSchema.safeParse(rawPuzzle);
+  const puzzleNumber =
+    rawPuzzle &&
+    typeof rawPuzzle === 'object' &&
+    typeof rawPuzzle.number === 'number' &&
+    Number.isInteger(rawPuzzle.number) &&
+    rawPuzzle.number > 0
+      ? rawPuzzle.number
+      : fallbackNumber;
+  const pageRef =
+    rawPuzzle && typeof rawPuzzle === 'object' && typeof rawPuzzle.pageRef === 'string'
+      ? rawPuzzle.pageRef
+      : undefined;
+
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    const subPath = firstIssue ? firstIssue.path.join('.') : '';
+    const msg = firstIssue ? firstIssue.message : 'Invalid puzzle schema';
+    return {
+      ok: false,
+      error: {
+        puzzleNumber,
+        pageRef,
+        reason: subPath ? `${subPath}: ${msg}` : msg,
+      },
+    };
+  }
+
+  return validateChessPuzzle(parsed.data, parsed.data.number ?? puzzleNumber);
+}
+
+export function validatePack(raw) {
   const parsed = PuzzlePackFileSchema.safeParse(raw);
   if (!parsed.success) {
     return {
@@ -149,89 +288,9 @@ function validatePack(raw) {
 
   for (let i = 0; i < file.puzzles.length; i++) {
     const puzzle = file.puzzles[i];
-    const puzzleNumber = puzzle.number ?? i + 1;
-    const pageRef = puzzle.pageRef;
-
-    let chess;
-    try {
-      chess = new Chess(puzzle.fen);
-    } catch (err) {
-      errors.push({
-        puzzleNumber,
-        pageRef,
-        reason: err instanceof Error ? `Invalid FEN: ${err.message}` : 'Invalid FEN.',
-      });
-      continue;
-    }
-
-    const turn = chess.turn();
-    if (turn !== 'w' && turn !== 'b') {
-      errors.push({ puzzleNumber, pageRef, reason: `Invalid side-to-move "${turn}".` });
-      continue;
-    }
-
-    const sideMismatch = checkPromptSideToMove(puzzle.prompt, turn);
-    if (sideMismatch) {
-      errors.push({ puzzleNumber, pageRef, reason: sideMismatch });
-      continue;
-    }
-
-    for (let ply = 0; ply < puzzle.moves.length; ply++) {
-      const moveSpec = puzzle.moves[ply];
-      const currentFen = chess.fen();
-
-      let mainMove = null;
-      try {
-        mainMove = chess.move(moveSpec.san);
-      } catch {
-        mainMove = null;
-      }
-
-      if (!mainMove) {
-        errors.push({
-          puzzleNumber,
-          pageRef,
-          reason: `Illegal SAN move "${moveSpec.san}" at ply ${ply + 1}.`,
-        });
-        break;
-      }
-
-      const mainUci = `${mainMove.from}${mainMove.to}${mainMove.promotion ?? ''}`;
-      if (moveSpec.uci && moveSpec.uci !== mainUci) {
-        errors.push({
-          puzzleNumber,
-          pageRef,
-          reason: `Move UCI "${moveSpec.uci}" does not match SAN "${moveSpec.san}" (${mainUci}) at ply ${ply + 1}.`,
-        });
-        break;
-      }
-
-      let altFailed = false;
-      for (const altUci of moveSpec.altUcis ?? []) {
-        if (!tryMoveUci(currentFen, altUci)) {
-          errors.push({
-            puzzleNumber,
-            pageRef,
-            reason: `Illegal alternate UCI move "${altUci}" at ply ${ply + 1}.`,
-          });
-          altFailed = true;
-          break;
-        }
-      }
-      if (altFailed) break;
-
-      for (const altSan of moveSpec.altSans ?? []) {
-        if (!tryMoveSan(currentFen, altSan)) {
-          errors.push({
-            puzzleNumber,
-            pageRef,
-            reason: `Illegal alternate SAN move "${altSan}" at ply ${ply + 1}.`,
-          });
-          altFailed = true;
-          break;
-        }
-      }
-      if (altFailed) break;
+    const result = validateChessPuzzle(puzzle, puzzle.number ?? i + 1);
+    if (!result.ok) {
+      errors.push(result.error);
     }
   }
 
@@ -308,4 +367,11 @@ function main() {
   }
 }
 
-main();
+export { safeJsonParse, isSafeUciFen, PuzzlePackFileSchema, PuzzlePackFilePuzzleSchema };
+
+const isMain =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  main();
+}

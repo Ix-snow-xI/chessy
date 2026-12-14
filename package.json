@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "validate-puzzles": "node scripts/puzzles/validate.mjs"
+    "validate-puzzles": "node scripts/puzzles/validate.mjs",
+    "extract-puzzles": "node scripts/puzzles/extract-pdf.mjs"
   },
   "dependencies": {
     "chess.js": "^1.0.0-beta.8",
