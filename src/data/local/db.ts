@@ -7,6 +7,9 @@ import type {
   Exercise,
   Highlight,
   MistakeMeta,
+  PuzzlePack,
+  PuzzleRecord,
+  PuzzleStatus,
   Repertoire,
   RepertoireNode,
   ReviewEvent,
@@ -19,7 +22,15 @@ import {
   HighlightSchema,
   RepertoireNodeSchema,
 } from '../../core/validation/schemas';
-import { MAX_BACKUP_BYTES, safeJsonParse } from '../../core/validation/security';
+import {
+  MAX_BACKUP_BYTES,
+  readResponseTextWithLimit,
+  safeJsonParse,
+} from '../../core/validation/security';
+import {
+  makePuzzleCardKey,
+  validateAndNormalizePuzzlePack,
+} from '../../core/puzzles/puzzlePack';
 import {
   detectRepertoireConflicts,
   importPgnToNodes,
@@ -42,6 +53,8 @@ class ChessLabDB extends Dexie {
   cards!: Table<CardRecord, string>;
   reviewLog!: Table<ReviewEvent, string>;
   meta!: Table<MetaEntry, string>;
+  puzzlePacks!: Table<PuzzlePack, string>;
+  puzzles!: Table<PuzzleRecord, string>;
 
   constructor() {
     super('chess-lab-v1');
@@ -51,6 +64,10 @@ class ChessLabDB extends Dexie {
       cards: 'cardKey, cardKind, positionKey, due',
       reviewLog: 'id, cardKey, reviewedAt',
       meta: 'key',
+    });
+    this.version(2).stores({
+      puzzlePacks: 'id, source, updatedAt',
+      puzzles: 'id, packId, [packId+chapter], [packId+number], positionKey',
     });
   }
 }
@@ -83,6 +100,22 @@ export async function setMeta<T = string>(key: string, value: T): Promise<void> 
 
 function todayDateKey(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
+}
+
+async function updateDailyStreak(now: Date): Promise<void> {
+  const today = todayDateKey(now);
+  const lastDate = (await db.meta.get('lastStudyDate'))?.value;
+  const currentStreak = Number((await db.meta.get('streak'))?.value ?? '0');
+
+  if (lastDate !== today) {
+    const yesterday = new Date(now);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const nextStreak = lastDate === todayDateKey(yesterday) ? currentStreak + 1 : 1;
+    await db.meta.bulkPut([
+      { key: 'lastStudyDate', value: today },
+      { key: 'streak', value: String(nextStreak) },
+    ]);
+  }
 }
 
 export interface ImportRepertoireOutput {
@@ -279,21 +312,7 @@ export async function recordCardReview(
 
     await db.reviewLog.add(event);
     await db.cards.put(updated);
-
-    // Update simple daily streak
-    const today = todayDateKey(now);
-    const lastDate = (await db.meta.get('lastStudyDate'))?.value;
-    const currentStreak = Number((await db.meta.get('streak'))?.value ?? '0');
-
-    if (lastDate !== today) {
-      const yesterday = new Date(now);
-      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-      const nextStreak = lastDate === todayDateKey(yesterday) ? currentStreak + 1 : 1;
-      await db.meta.bulkPut([
-        { key: 'lastStudyDate', value: today },
-        { key: 'streak', value: String(nextStreak) },
-      ]);
-    }
+    await updateDailyStreak(now);
 
     return updated;
   });
@@ -436,12 +455,132 @@ export async function deleteRepertoire(repertoireId: string): Promise<void> {
   });
 }
 
+export interface ImportPuzzlePackOutput {
+  pack: PuzzlePack;
+  puzzleCount: number;
+}
+
+export async function importPuzzlePackJson(
+  rawJson: string,
+  source: 'bundled' | 'imported' = 'imported',
+): Promise<ImportPuzzlePackOutput> {
+  if (new TextEncoder().encode(rawJson).byteLength > MAX_BACKUP_BYTES) {
+    throw new Error(
+      `Puzzle pack file exceeds maximum allowed size (${MAX_BACKUP_BYTES / (1024 * 1024)} MB).`,
+    );
+  }
+
+  const raw = safeJsonParse(rawJson);
+  const normalized = validateAndNormalizePuzzlePack(raw, { source });
+  if (!normalized.ok) {
+    const detail = normalized.errors
+      .slice(0, 3)
+      .map((e) => (e.puzzleNumber > 0 ? `#${e.puzzleNumber}: ${e.reason}` : e.reason))
+      .join('; ');
+    throw new Error(detail || 'Invalid puzzle pack.');
+  }
+
+  let savedPack = normalized.pack;
+  await db.transaction('rw', [db.puzzlePacks, db.puzzles], async () => {
+    const existing = await db.puzzlePacks.get(normalized.pack.id);
+    if (existing) {
+      savedPack = { ...normalized.pack, createdAt: existing.createdAt };
+    }
+    await db.puzzlePacks.put(savedPack);
+    await db.puzzles.where('packId').equals(savedPack.id).delete();
+    await db.puzzles.bulkPut(normalized.puzzles);
+  });
+
+  return {
+    pack: savedPack,
+    puzzleCount: normalized.puzzles.length,
+  };
+}
+
+let starterPuzzlesSeedPromise: Promise<void> | null = null;
+
+export function ensureStarterPuzzlesSeeded(): Promise<void> {
+  if (!starterPuzzlesSeedPromise) {
+    starterPuzzlesSeedPromise = (async () => {
+      try {
+        const seededFlag = await db.meta.get('starterPuzzlesSeeded');
+        if (seededFlag?.value === '1') return;
+        if (typeof fetch !== 'function') return;
+
+        const res = await fetch('/puzzles/starter-tactics.json');
+        if (!res.ok) return;
+
+        const rawJson = await readResponseTextWithLimit(res, MAX_BACKUP_BYTES);
+        await importPuzzlePackJson(rawJson, 'bundled');
+        await setMeta('starterPuzzlesSeeded', '1');
+      } catch {
+        // Gracefully no-op offline or if starter puzzle pack is unavailable.
+      } finally {
+        starterPuzzlesSeedPromise = null;
+      }
+    })();
+  }
+  return starterPuzzlesSeedPromise;
+}
+
+export async function deletePuzzlePack(packId: string): Promise<void> {
+  await db.transaction('rw', [db.puzzlePacks, db.puzzles], async () => {
+    await db.puzzles.where('packId').equals(packId).delete();
+    await db.puzzlePacks.delete(packId);
+  });
+}
+
+export async function recordPuzzleOutcome(
+  puzzle: Pick<PuzzleRecord, 'id' | 'positionKey' | 'solutionUcis' | 'altUcisByPly'>,
+  outcome: {
+    solvedCleanly: boolean;
+    rating: ReviewRating;
+    durationMs: number;
+  },
+): Promise<CardRecord> {
+  const now = new Date();
+  const iso = now.toISOString();
+  const status: PuzzleStatus = outcome.solvedCleanly ? 'solved' : 'failed';
+  const cardKey = makePuzzleCardKey(puzzle);
+  const firstUci = puzzle.solutionUcis[0];
+  const acceptedUcis = Array.from(new Set([firstUci, ...(puzzle.altUcisByPly?.['0'] ?? [])]));
+
+  return db.transaction('rw', [db.puzzles, db.cards, db.reviewLog, db.meta], async () => {
+    await db.puzzles.update(puzzle.id, {
+      status,
+      lastAttemptedAt: iso,
+    });
+
+    const existing = await db.cards.get(cardKey);
+    const card =
+      existing ?? createNewCard('puzzle', puzzle.positionKey, firstUci, acceptedUcis, now);
+    const updated = scheduleReview(card, outcome.rating, now);
+
+    const event: ReviewEvent = {
+      id: crypto.randomUUID(),
+      cardKey,
+      cardKind: 'puzzle',
+      rating: outcome.rating,
+      reviewedAt: iso,
+      durationMs: Math.max(0, Math.round(outcome.durationMs)),
+    };
+
+    await db.reviewLog.add(event);
+    await db.cards.put(updated);
+    await updateDailyStreak(now);
+
+    return updated;
+  });
+}
+
 export async function exportBackupJson(): Promise<string> {
-  const [repertoires, nodes, cards, reviewLog] = await Promise.all([
+  const [repertoires, nodes, cards, reviewLog, puzzlePacks, puzzles] = await Promise.all([
     db.repertoires.toArray(),
     db.nodes.toArray(),
     db.cards.toArray(),
     db.reviewLog.toArray(),
+    db.puzzlePacks.toArray(),
+    db.puzzles.toArray(),
   ]);
 
   const payload: BackupPayload = {
@@ -451,8 +590,8 @@ export async function exportBackupJson(): Promise<string> {
     nodes,
     cards,
     reviewLog,
-    puzzlePacks: [],
-    puzzles: [],
+    puzzlePacks,
+    puzzles,
   };
 
   return JSON.stringify(payload, null, 2);
@@ -463,14 +602,22 @@ export async function importBackupJson(rawJson: string): Promise<void> {
     throw new Error(`Backup file exceeds maximum allowed size (${MAX_BACKUP_BYTES / (1024 * 1024)} MB).`);
   }
   const parsed = BackupPayloadSchema.parse(safeJsonParse(rawJson));
-  await db.transaction('rw', [db.repertoires, db.nodes, db.cards, db.reviewLog], async () => {
-    await db.repertoires.clear();
-    await db.nodes.clear();
-    await db.cards.clear();
-    await db.reviewLog.clear();
-    await db.repertoires.bulkPut(parsed.repertoires);
-    await db.nodes.bulkPut(parsed.nodes);
-    await db.cards.bulkPut(parsed.cards);
-    await db.reviewLog.bulkPut(parsed.reviewLog);
-  });
+  await db.transaction(
+    'rw',
+    [db.repertoires, db.nodes, db.cards, db.reviewLog, db.puzzlePacks, db.puzzles],
+    async () => {
+      await db.repertoires.clear();
+      await db.nodes.clear();
+      await db.cards.clear();
+      await db.reviewLog.clear();
+      await db.puzzlePacks.clear();
+      await db.puzzles.clear();
+      await db.repertoires.bulkPut(parsed.repertoires);
+      await db.nodes.bulkPut(parsed.nodes);
+      await db.cards.bulkPut(parsed.cards);
+      await db.reviewLog.bulkPut(parsed.reviewLog);
+      await db.puzzlePacks.bulkPut(parsed.puzzlePacks);
+      await db.puzzles.bulkPut(parsed.puzzles);
+    },
+  );
 }

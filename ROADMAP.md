@@ -14,7 +14,7 @@
   - Done: `npm test` passes all unit tests including `tests/unit/puzzles.test.ts`.
 
 ### Phase 2 — Local Storage & Bundled Starter Pack
-- [ ] **T03 — Upgrade Dexie DB for puzzle packs, FSRS outcomes, and backup**
+- [x] **T03 — Upgrade Dexie DB for puzzle packs, FSRS outcomes, and backup**
   - Files: `src/data/local/db.ts`, `src/core/puzzles/puzzlePack.ts`, `src/core/validation/schemas.ts`
   - Spec: Upgrade `ChessLabDB` with `this.version(2).stores({ puzzlePacks: 'id, source, updatedAt', puzzles: 'id, packId, [packId+chapter], [packId+number], positionKey' })`. Implement `ensureStarterPuzzlesSeeded()` (fetches `/puzzles/starter-tactics.json` once if `meta['starterPuzzlesSeeded'] !== '1'`, gracefully no-ops offline), `importPuzzlePackJson(rawJson, source?)` (size-checked with `MAX_BACKUP_BYTES`, `safeJsonParse`, `validateAndNormalizePuzzlePack`, transactional Dexie write), `deletePuzzlePack(packId)`, and `recordPuzzleOutcome(puzzle, { solvedCleanly, rating, durationMs })` (updates puzzle `status` + `lastAttemptedAt`, lazily creates `cardKind: 'puzzle'` `CardRecord`, schedules via `scheduleReview`, appends `reviewLog`, updates daily streak). Include `puzzlePacks` and `puzzles` in `exportBackupJson()` and `importBackupJson()`.
   - Done: `npm run build` and `npm test` pass cleanly.
