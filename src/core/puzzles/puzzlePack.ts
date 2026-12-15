@@ -243,6 +243,7 @@ export function validateAndNormalizePuzzlePack(
       packId,
       number: puzzleNumber,
       chapter,
+      difficulty: rawPuzzle.difficulty,
       fen: rawPuzzle.fen,
       positionKey: posKey,
       sideToMove,

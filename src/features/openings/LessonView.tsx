@@ -221,25 +221,47 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
   };
 
   const exercise = currentNode?.exercise;
+  const formatMoveChip = (n: RepertoireNode) =>
+    n.ply % 2 === 1
+      ? `${Math.ceil(n.ply / 2)}. ${n.san}`
+      : `${Math.ceil(n.ply / 2)}...${n.san}`;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(320px,600px)_1fr]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(340px,1fr)_320px] xl:grid-cols-[minmax(420px,600px)_340px]">
       <div className="flex flex-col items-center gap-3">
-        <ChessBoard
-          fen={fen}
-          orientation={repertoire.color}
-          interactive={nextChildren.length > 0}
-          lastMove={lastMove}
-          arrows={editing ? draftArrows : currentNode?.arrows}
-          highlights={editing ? draftHighlights : currentNode?.highlights}
-          onMove={handleBoardMove}
-        />
-        <div className="flex w-full max-w-[600px] items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2">
+        {/* Thin Header Strip */}
+        <div className="flex w-full max-w-[600px] items-center justify-between gap-2 rounded-lg border border-[#1E2633] bg-[#11161F] px-3.5 py-2">
+          <div className="min-w-0 truncate text-xs font-semibold text-slate-200">
+            <span className="font-mono tabular-nums text-teal-400">
+              {currentNode ? formatMoveChip(currentNode) : 'Start'}
+            </span>{' '}
+            · {repertoire.title}
+          </div>
+          <span className="shrink-0 rounded border border-[#1E2633] bg-[#0D1118] px-2 py-0.5 font-mono text-[11px] text-slate-300">
+            {repertoire.color === 'w' ? 'White view' : 'Black view'}
+          </span>
+        </div>
+
+        {/* 8x8 Chessboard */}
+        <div className="w-full max-w-[600px] overflow-hidden rounded-lg border border-[#1E2633]">
+          <ChessBoard
+            fen={fen}
+            orientation={repertoire.color}
+            interactive={nextChildren.length > 0}
+            lastMove={lastMove}
+            arrows={editing ? draftArrows : currentNode?.arrows}
+            highlights={editing ? draftHighlights : currentNode?.highlights}
+            onMove={handleBoardMove}
+          />
+        </div>
+
+        {/* Bottom Action Bar */}
+        <div className="flex w-full max-w-[600px] items-center justify-between rounded-lg border border-[#1E2633] bg-[#11161F] px-3.5 py-2">
           <button
             type="button"
             onClick={() => goTo(null)}
             disabled={!currentNode}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-md border border-[#1E2633] bg-[#0D1118] px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-slate-600 hover:bg-[#151B26] disabled:opacity-40"
             title="Reset (Home)"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -250,60 +272,77 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
               type="button"
               onClick={handlePrev}
               disabled={!currentNode}
-              className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-md border border-[#1E2633] bg-[#0D1118] px-3 py-1 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-[#151B26] disabled:opacity-40"
               title="Previous move (Left Arrow)"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
               Back
             </button>
             <button
               type="button"
               onClick={handleNext}
               disabled={nextChildren.length === 0}
-              className="flex items-center gap-1 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-40"
+              className="flex items-center gap-1 rounded-md bg-teal-400 px-3.5 py-1 text-xs font-semibold text-[#0A0D12] hover:bg-teal-300 disabled:opacity-40"
               title="Next move (Right Arrow)"
             >
               Next
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
       </div>
 
       <div className="space-y-4">
-        {/* Move Breadcrumb */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
-            Line Path
+        {/* LINE PATH */}
+        <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <BookOpen className="h-3.5 w-3.5 text-teal-400" />
+              Line Path
+            </div>
+            <span className="font-mono text-[11px] tabular-nums text-slate-400">
+              Ply {path.length}
+            </span>
           </div>
           {path.length === 0 ? (
-            <p className="text-sm text-zinc-400">
-              Starting position. Press <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs text-zinc-200">→</kbd> or play the first move on the board.
+            <p className="text-xs leading-relaxed text-slate-400">
+              Starting position. Use{' '}
+              <kbd className="rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                ←
+              </kbd>{' '}
+              <kbd className="rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                →
+              </kbd>{' '}
+              or play a move on the board.
             </p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {path.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => goTo(n.id)}
-                  className={`rounded-md px-2 py-1 font-mono text-xs transition ${
-                    n.id === currentNodeId
-                      ? 'bg-emerald-500 font-bold text-zinc-950'
-                      : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                  }`}
-                >
-                  {n.ply % 2 === 1 ? `${Math.ceil(n.ply / 2)}. ` : ''}
-                  {n.san}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {path.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => goTo(n.id)}
+                    className={`rounded px-2 py-1 font-mono text-xs transition ${
+                      n.id === currentNodeId
+                        ? 'bg-teal-400 font-bold text-[#0A0D12]'
+                        : 'border border-[#1E2633] bg-[#0D1118] text-slate-300 hover:border-slate-600'
+                    }`}
+                  >
+                    {n.ply % 2 === 1 ? `${Math.ceil(n.ply / 2)}. ` : ''}
+                    {n.san}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2.5 font-mono text-[10px] text-slate-500">
+                Use ← / → arrows to step through the line
+              </div>
+            </>
           )}
         </div>
 
-        {/* Explanation Card */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+        {/* Opening / Move Explanation Card */}
+        <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
           {currentNode ? (
             <>
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -634,11 +673,11 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
           </div>
         )}
 
-        {/* Branch Selector */}
+        {/* NEXT MOVE */}
         {nextChildren.length > 0 && (
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              <GitBranch className="h-3.5 w-3.5 text-emerald-400" />
+          <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
+            <div className="mb-2.5 flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <GitBranch className="h-3.5 w-3.5 text-teal-400" />
               {nextChildren.length > 1 ? 'Choose Continuation' : 'Next Move'}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -647,11 +686,11 @@ export function LessonView({ repertoire, nodes }: LessonViewProps) {
                   key={child.id}
                   type="button"
                   onClick={() => goTo(child.id)}
-                  className="flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-medium text-zinc-200 hover:border-emerald-500 hover:text-emerald-300"
+                  className="flex items-center gap-2 rounded-md border border-[#1E2633] bg-[#0D1118] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-teal-500/60 hover:text-teal-300"
                 >
-                  <span className="font-mono font-bold">{child.san}</span>
+                  <span className="font-mono font-bold">{formatMoveChip(child)}</span>
                   {idx === 0 && nextChildren.length > 1 && (
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
+                    <span className="rounded bg-[#151B26] px-1.5 py-0.5 text-[10px] text-slate-400">
                       Main
                     </span>
                   )}

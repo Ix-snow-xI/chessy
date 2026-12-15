@@ -222,27 +222,30 @@ export function OpeningCatalogModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0D12]/80 p-4 backdrop-blur-xs"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Opening Library"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#1E2633] bg-[#11161F] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-[#1E2633] px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-teal-500/30 bg-teal-500/10 text-teal-400">
               <BookMarked className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-zinc-100">Opening Library</h2>
-              <p className="text-xs text-zinc-400">
-                {inCatalogCount} of {OPENING_CATALOG.length} in repertoire · FSRS review progress is
-                preserved if you remove and re-add an opening
+              <h2 className="font-display text-lg font-semibold text-slate-100">Opening Library</h2>
+              <p className="text-xs text-slate-400">
+                <span className="font-mono font-semibold tabular-nums text-teal-400">
+                  {inCatalogCount} of {OPENING_CATALOG.length}
+                </span>{' '}
+                in repertoire · FSRS review progress is preserved if you remove and re-add an
+                opening
               </p>
             </div>
           </div>
@@ -250,29 +253,29 @@ export function OpeningCatalogModal({
             type="button"
             onClick={onClose}
             aria-label="Close opening library"
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#1E2633] bg-[#0D1118] text-slate-400 transition hover:border-slate-700 hover:bg-[#151B26] hover:text-slate-100"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Search & Filters */}
-        <div className="space-y-3 border-b border-zinc-800/80 bg-zinc-950/40 px-6 py-4">
+        <div className="space-y-3 border-b border-[#1E2633] bg-[#0D1118]/70 px-6 py-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search openings, ECO codes (e.g. B20, C60), or variations..."
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pr-9 pl-9 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none"
+              className="w-full rounded-xl border border-[#1E2633] bg-[#0A0D12] py-2 pr-9 pl-9 text-sm text-slate-100 placeholder:text-slate-500 focus:border-teal-500/60 focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-zinc-500 hover:text-zinc-200"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-500 hover:text-slate-200"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -281,17 +284,17 @@ export function OpeningCatalogModal({
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-medium text-zinc-500">Side:</span>
-              <div className="flex items-center gap-1">
+              <span className="text-[11px] font-medium text-slate-500">Side:</span>
+              <div className="inline-flex items-center rounded-lg border border-[#1E2633] bg-[#0A0D12] p-0.5">
                 {SIDE_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
                     onClick={() => setSideFilter(opt.value)}
-                    className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                    className={`rounded-md px-2.5 py-1 font-medium transition ${
                       sideFilter === opt.value
-                        ? 'bg-emerald-500 text-zinc-950'
-                        : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                        ? 'bg-teal-400 font-semibold text-[#0A0D12]'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {opt.label}
@@ -301,17 +304,17 @@ export function OpeningCatalogModal({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-medium text-zinc-500">Category:</span>
-              <div className="flex items-center gap-1">
+              <span className="text-[11px] font-medium text-slate-500">Category:</span>
+              <div className="inline-flex items-center rounded-lg border border-[#1E2633] bg-[#0A0D12] p-0.5">
                 {CATEGORY_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
                     onClick={() => setCategoryFilter(opt.value)}
-                    className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                    className={`rounded-md px-2.5 py-1 font-medium transition ${
                       categoryFilter === opt.value
-                        ? 'bg-emerald-500 text-zinc-950'
-                        : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                        ? 'bg-teal-400 font-semibold text-[#0A0D12]'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {opt.label}
@@ -321,17 +324,17 @@ export function OpeningCatalogModal({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-medium text-zinc-500">Status:</span>
-              <div className="flex items-center gap-1">
+              <span className="text-[11px] font-medium text-slate-500">Status:</span>
+              <div className="inline-flex items-center rounded-lg border border-[#1E2633] bg-[#0A0D12] p-0.5">
                 {STATUS_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
                     onClick={() => setStatusFilter(opt.value)}
-                    className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                    className={`rounded-md px-2.5 py-1 font-medium transition ${
                       statusFilter === opt.value
-                        ? 'bg-emerald-500 text-zinc-950'
-                        : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                        ? 'bg-teal-400 font-semibold text-[#0A0D12]'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {opt.label}
@@ -345,7 +348,7 @@ export function OpeningCatalogModal({
                 type="button"
                 disabled={isBulkAdding || busyId !== null}
                 onClick={() => void handleAddAllFiltered()}
-                className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1 font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-teal-400 px-3 py-1.5 font-semibold text-[#0A0D12] transition hover:bg-teal-300 disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {isBulkAdding
@@ -356,7 +359,7 @@ export function OpeningCatalogModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[11px] font-medium text-zinc-500">Tags:</span>
+            <span className="text-[11px] font-medium text-slate-500">Tags:</span>
             {OPENING_TAGS.map((tag) => {
               const active = selectedTags.includes(tag);
               return (
@@ -367,8 +370,8 @@ export function OpeningCatalogModal({
                   aria-pressed={active}
                   className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                     active
-                      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300'
-                      : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'border-teal-400/60 bg-teal-500/15 text-teal-300'
+                      : 'border-[#1E2633] bg-[#0A0D12] text-slate-400 hover:border-slate-700 hover:text-slate-200'
                   }`}
                 >
                   {tag}
@@ -379,7 +382,7 @@ export function OpeningCatalogModal({
               <button
                 type="button"
                 onClick={() => setSelectedTags([])}
-                className="ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                className="ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-slate-400 hover:bg-[#151B26] hover:text-slate-200"
               >
                 <X className="h-3 w-3" />
                 Clear tags
@@ -398,7 +401,7 @@ export function OpeningCatalogModal({
         <div className="flex-1 overflow-y-auto p-6">
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <p className="text-sm font-medium text-zinc-300">No openings match your filters.</p>
+              <p className="text-sm font-medium text-slate-300">No openings match your filters.</p>
               {hasActiveFilters && (
                 <button
                   type="button"
@@ -409,7 +412,7 @@ export function OpeningCatalogModal({
                     setStatusFilter('all');
                     setSelectedTags([]);
                   }}
-                  className="mt-3 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+                  className="mt-3 rounded-lg border border-[#1E2633] bg-[#0D1118] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-700 hover:bg-[#151B26]"
                 >
                   Reset filters
                 </button>
@@ -426,8 +429,8 @@ export function OpeningCatalogModal({
                     key={opening.id}
                     className={`flex flex-col justify-between rounded-xl border p-4 transition ${
                       isAdded
-                        ? 'border-emerald-500/40 bg-emerald-950/10'
-                        : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                        ? 'border-teal-400/40 bg-[#151B26]'
+                        : 'border-[#1E2633] bg-[#0D1118] hover:border-slate-700'
                     }`}
                   >
                     <div>
@@ -436,24 +439,26 @@ export function OpeningCatalogModal({
                           <span
                             className={`inline-block h-3 w-3 shrink-0 rounded-full border ${
                               opening.color === 'w'
-                                ? 'border-zinc-400 bg-zinc-100'
-                                : 'border-zinc-600 bg-zinc-950'
+                                ? 'border-slate-300 bg-slate-100'
+                                : 'border-slate-600 bg-[#0A0D12]'
                             }`}
                             title={opening.color === 'w' ? 'White opening' : 'Black defense'}
                           />
-                          <h3 className="text-sm font-semibold text-zinc-100">{opening.title}</h3>
+                          <h3 className="font-display text-sm font-semibold text-slate-100">
+                            {opening.title}
+                          </h3>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-300">
+                          <span className="rounded border border-[#1E2633] bg-[#0A0D12] px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-300">
                             {opening.eco}
                           </span>
-                          <span className="rounded bg-zinc-800/70 px-1.5 py-0.5 text-[11px] font-medium text-zinc-400">
+                          <span className="rounded border border-[#1E2633] bg-[#0A0D12]/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-400">
                             {opening.category}
                           </span>
                         </div>
                       </div>
 
-                      <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                      <p className="mt-2 text-xs leading-relaxed text-slate-400">
                         {opening.description}
                       </p>
 
@@ -462,7 +467,7 @@ export function OpeningCatalogModal({
                           {opening.tags.map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300"
+                              className="rounded-full border border-teal-500/25 bg-teal-500/10 px-2 py-0.5 text-[10px] font-medium text-teal-300"
                             >
                               {tag}
                             </span>
@@ -475,7 +480,7 @@ export function OpeningCatalogModal({
                           {opening.variations.map((variation) => (
                             <span
                               key={variation}
-                              className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-300"
+                              className="rounded-md border border-[#1E2633] bg-[#0A0D12] px-2 py-0.5 font-mono text-[11px] text-slate-300"
                             >
                               {variation}
                             </span>
@@ -484,10 +489,10 @@ export function OpeningCatalogModal({
                       )}
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/70 pt-3">
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#1E2633] pt-3">
                       {isAdded ? (
                         <>
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-400">
                             <Check className="h-3.5 w-3.5" />
                             In Repertoire
                           </span>
@@ -499,8 +504,8 @@ export function OpeningCatalogModal({
                               title="Pull latest catalog variations & exercises (preserves FSRS progress)"
                               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                                 syncedId === opening.id
-                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                                  : 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+                                  ? 'border-teal-500/40 bg-teal-500/15 text-teal-300'
+                                  : 'border-[#1E2633] bg-[#0D1118] text-slate-200 hover:border-slate-700 hover:bg-[#1E2633]'
                               }`}
                             >
                               {syncedId === opening.id ? (
@@ -522,7 +527,7 @@ export function OpeningCatalogModal({
                             <button
                               type="button"
                               onClick={() => onOpenOpening(opening.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-700"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#1E2633] bg-[#0D1118] px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-slate-700 hover:bg-[#1E2633]"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                               Open
@@ -531,7 +536,7 @@ export function OpeningCatalogModal({
                               type="button"
                               disabled={isBusy || isBulkAdding}
                               onClick={() => void handleRemove(opening)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/60 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-950/30 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:border-rose-500/60 hover:bg-rose-950/60 disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               {isBusy && busyAction === 'remove' ? 'Removing...' : 'Remove'}
@@ -543,7 +548,7 @@ export function OpeningCatalogModal({
                           type="button"
                           disabled={isBusy || isBulkAdding}
                           onClick={() => void handleAdd(opening)}
-                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-400 px-3 py-1.5 text-xs font-semibold text-[#0A0D12] transition hover:bg-teal-300 disabled:opacity-50"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           {isBusy && busyAction === 'add' ? 'Adding...' : 'Add to Repertoire'}

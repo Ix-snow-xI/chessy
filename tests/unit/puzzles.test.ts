@@ -30,6 +30,7 @@ describe('validateAndNormalizePuzzlePack', () => {
           {
             number: 10,
             chapter: 'Forks',
+            difficulty: 'hard',
             pageRef: 'p. 12',
             fen: MULTI_PLY_FEN,
             moves: [
@@ -60,6 +61,7 @@ describe('validateAndNormalizePuzzlePack', () => {
     expect(result.puzzles).toHaveLength(1);
     const puzzle = result.puzzles[0];
     expect(puzzle.number).toBe(10);
+    expect(puzzle.difficulty).toBe('hard');
     expect(puzzle.sideToMove).toBe('w');
     expect(puzzle.solutionUcis).toEqual(['c4f7', 'e8f7', 'f3e5']);
     expect(puzzle.solutionSans).toEqual(['Bxf7+', 'Kxf7', 'Nxe5+']);

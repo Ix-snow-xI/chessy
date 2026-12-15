@@ -87,11 +87,15 @@ export type PuzzleMove = z.infer<typeof PuzzleMoveSchema>;
 export const PuzzleStatusSchema = z.enum(['unsolved', 'solved', 'failed']);
 export type PuzzleStatus = z.infer<typeof PuzzleStatusSchema>;
 
+export const PuzzleDifficultySchema = z.enum(['easy', 'medium', 'hard']);
+export type PuzzleDifficulty = z.infer<typeof PuzzleDifficultySchema>;
+
 export const PuzzleRecordSchema = z.object({
   id: z.string().min(1).max(128),
   packId: z.string().min(1).max(128),
   number: z.number().int().positive().max(100_000),
   chapter: z.string().min(1).max(200),
+  difficulty: PuzzleDifficultySchema.optional(),
   fen: SafeFenSchema,
   positionKey: z.string().min(1).max(128),
   sideToMove: BoardColorSchema,
@@ -127,6 +131,7 @@ export const PuzzlePackFilePuzzleSchema = z.object({
   id: z.string().min(1).max(128).optional(),
   number: z.number().int().positive().max(100_000).optional(),
   chapter: z.string().min(1).max(200).optional(),
+  difficulty: PuzzleDifficultySchema.optional(),
   fen: SafeFenSchema,
   prompt: z.string().min(1).max(1000).optional(),
   moves: z.array(PuzzleMoveSchema).min(1).max(64),

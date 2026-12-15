@@ -69,6 +69,9 @@ class ChessLabDB extends Dexie {
       puzzlePacks: 'id, source, updatedAt',
       puzzles: 'id, packId, [packId+chapter], [packId+number], positionKey',
     });
+    this.version(3).stores({
+      puzzles: 'id, packId, [packId+chapter], [packId+difficulty], [packId+number], positionKey',
+    });
   }
 }
 
@@ -483,12 +486,32 @@ export async function importPuzzlePackJson(
   let savedPack = normalized.pack;
   await db.transaction('rw', [db.puzzlePacks, db.puzzles], async () => {
     const existing = await db.puzzlePacks.get(normalized.pack.id);
+    const prevById = new Map<
+      string,
+      Pick<PuzzleRecord, 'status' | 'lastAttemptedAt'>
+    >();
     if (existing) {
       savedPack = { ...normalized.pack, createdAt: existing.createdAt };
+      const existingPuzzles = await db.puzzles
+        .where('packId')
+        .equals(savedPack.id)
+        .toArray();
+      for (const p of existingPuzzles) {
+        if (p.status !== 'unsolved' || p.lastAttemptedAt) {
+          prevById.set(p.id, { status: p.status, lastAttemptedAt: p.lastAttemptedAt });
+        }
+      }
     }
+    const mergedPuzzles =
+      prevById.size > 0
+        ? normalized.puzzles.map((p) => {
+            const prev = prevById.get(p.id);
+            return prev ? { ...p, ...prev } : p;
+          })
+        : normalized.puzzles;
     await db.puzzlePacks.put(savedPack);
     await db.puzzles.where('packId').equals(savedPack.id).delete();
-    await db.puzzles.bulkPut(normalized.puzzles);
+    await db.puzzles.bulkPut(mergedPuzzles);
   });
 
   return {
@@ -516,8 +539,8 @@ export function ensureStarterPuzzlesSeeded(): Promise<void> {
     starterPuzzlesSeedPromise = (async () => {
       try {
         if (typeof fetch !== 'function') return;
-        await seedBundledPuzzlePack('starterPuzzlesSeeded', '/puzzles/starter-tactics.json');
-        await seedBundledPuzzlePack('polgar5334Seeded', '/puzzles/5334.json');
+        await seedBundledPuzzlePack('starterPuzzlesSeeded_v2', '/puzzles/starter-tactics.json');
+        await seedBundledPuzzlePack('polgar5334Seeded_v2', '/puzzles/5334.json');
       } catch {
         // Gracefully no-op offline or if bundled puzzle packs are unavailable.
       } finally {

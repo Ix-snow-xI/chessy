@@ -241,6 +241,12 @@ export function App() {
   const selectedNodes = selectedId ? nodesByRepertoire.get(selectedId) ?? [] : [];
   const streak = Number(streakMeta?.value ?? '0');
 
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    setSoundMuted(next);
+  };
+
   const handleImported = (result: ImportRepertoireOutput) => {
     setShowImport(false);
     pendingSelectIdRef.current = result.repertoire.id;
@@ -324,42 +330,185 @@ export function App() {
     }
   };
 
+  const selectedRepertoireStats = selectedRepertoire
+    ? statsByRepertoire.get(selectedRepertoire.id)
+    : undefined;
+  const selectedUpToDate = selectedRepertoireStats
+    ? selectedRepertoireStats.totalCards - selectedRepertoireStats.dueCards
+    : 0;
+  const selectedPct =
+    selectedRepertoireStats && selectedRepertoireStats.totalCards > 0
+      ? Math.round((selectedUpToDate / selectedRepertoireStats.totalCards) * 100)
+      : 0;
+  const selectedVariationCount = useMemo(() => {
+    if (selectedNodes.length === 0) return 0;
+    const parentIds = new Set(selectedNodes.map((n) => n.parentId).filter(Boolean));
+    return selectedNodes.filter((n) => !parentIds.has(n.id)).length;
+  }, [selectedNodes]);
+
+  const renderRepertoireQueue = (compact = false) => (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          Openings Queue
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setShowImport(true);
+            setMobileMenuOpen(false);
+          }}
+          className="inline-flex items-center gap-1 rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 text-[11px] font-medium text-teal-400 hover:border-teal-500/50 hover:bg-[#151B26]"
+        >
+          <Plus className="h-3 w-3" />
+          Import
+        </button>
+      </div>
+
+      {seeded && repertoires.length === 0 && (
+        <div className="rounded-lg border border-dashed border-[#1E2633] bg-[#0D1118] px-3 py-4 text-center text-xs text-slate-500">
+          No openings in your repertoire yet.
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        {repertoires.map((rep) => {
+          const stats = statsByRepertoire.get(rep.id);
+          const upToDate = stats ? stats.totalCards - stats.dueCards : 0;
+          const pct =
+            stats && stats.totalCards > 0
+              ? Math.round((upToDate / stats.totalCards) * 100)
+              : 0;
+          const active = section === 'openings' && rep.id === selectedId;
+
+          return (
+            <div
+              key={rep.id}
+              onClick={() => {
+                setSection('openings');
+                setSelectedId(rep.id);
+                setMobileMenuOpen(false);
+              }}
+              className={`group cursor-pointer rounded-lg border transition ${
+                compact ? 'p-2.5' : 'p-3'
+              } ${
+                active
+                  ? 'border-teal-500/60 bg-[#151B26]'
+                  : 'border-[#1E2633] bg-[#0D1118] hover:border-slate-700 hover:bg-[#151B26]/80'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full border ${
+                      rep.color === 'w'
+                        ? 'border-slate-300 bg-slate-100'
+                        : 'border-slate-600 bg-slate-950'
+                    }`}
+                  />
+                  <span className="truncate text-xs font-semibold text-slate-100">
+                    {rep.title}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (rep.id === selectedId) {
+                      const fallback = repertoires.find((r) => r.id !== rep.id);
+                      setSelectedId(fallback?.id ?? null);
+                    }
+                    void deleteRepertoire(rep.id);
+                  }}
+                  className="rounded p-0.5 text-slate-600 opacity-0 hover:bg-[#1E2633] hover:text-rose-400 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
+                  title="Delete opening"
+                  aria-label="Delete opening"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+
+              {stats && (
+                <div className="mt-2">
+                  <div className="mb-1 flex items-center justify-between font-mono text-[11px] tabular-nums">
+                    <span className="text-slate-400">
+                      {upToDate}/{stats.totalCards} up to date
+                    </span>
+                    <span className={stats.dueCards > 0 ? 'font-semibold text-teal-400' : 'text-slate-500'}>
+                      {stats.dueCards} due
+                    </span>
+                  </div>
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-[#1E2633]">
+                    <div
+                      className="h-full rounded-full bg-teal-400 transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {!compact && selectedRepertoire && selectedRepertoireStats && (
+        <div className="border-t border-[#1E2633] pt-3">
+          <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <span className="font-display font-semibold uppercase tracking-wider text-slate-400">
+              Repertoire Lines
+            </span>
+            <span className="font-mono font-semibold tabular-nums text-teal-400">
+              {selectedUpToDate}/{selectedRepertoireStats.totalCards} ({selectedPct}%)
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E2633]">
+            <div
+              className="h-full rounded-full bg-teal-400 transition-all"
+              style={{ width: `${selectedPct}%` }}
+            />
+          </div>
+          <div className="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-slate-400">
+            <span>
+              {selectedVariationCount} {selectedVariationCount === 1 ? 'variation' : 'variations'}
+            </span>
+            <span>{selectedNodes.length} moves</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100 md:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#0A0D12] text-slate-100 md:flex-row">
       {/* Mobile Header */}
-      <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-zinc-800/80 bg-zinc-950/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[#1E2633] bg-[#0D1118] px-4 md:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="rounded-lg border border-zinc-800 bg-zinc-900 p-2 text-zinc-200 hover:bg-zinc-800"
+            className="rounded-lg border border-[#1E2633] bg-[#11161F] p-2 text-slate-200 hover:bg-[#151B26]"
             aria-label="Open menu"
           >
             <Menu className="h-4 w-4" />
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold tracking-tight text-zinc-100">Chess Lab</span>
+              <span className="font-display text-sm font-bold uppercase tracking-wider text-slate-100">
+                Chess Lab
+              </span>
               {!isOnline && (
-                <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
                   Offline
                 </span>
               )}
             </div>
-            <p className="truncate text-[11px] text-zinc-400">
-              {section === 'mistakes'
-                ? 'My Mistakes (Stockfish)'
-                : section === 'puzzles'
-                  ? 'Puzzles'
-                  : (selectedRepertoire?.title ?? 'Openings')}
-            </p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-400">
+        <div className="flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums">
+          <span className="rounded border border-teal-500/30 bg-teal-500/10 px-2 py-0.5 font-semibold text-teal-400">
             {totalDue} due
           </span>
-          <div className="flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-xs font-semibold text-amber-400">
+          <div className="flex items-center gap-1 rounded border border-[#1E2633] bg-[#11161F] px-2 py-0.5 font-semibold text-amber-400">
             <Flame className="h-3 w-3" />
             {streak}d
           </div>
@@ -369,256 +518,145 @@ export function App() {
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-black/75 md:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar */}
+      {/* Left Icon Rail (64px on desktop, drawer on mobile) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-900 transition-transform duration-200 md:static md:z-auto md:translate-x-0 md:bg-zinc-900/50 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-[#1E2633] bg-[#0D1118] transition-transform duration-200 md:static md:z-auto md:w-16 md:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-800/80 px-5 py-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-zinc-100">Chess Lab</h1>
-              {!isOnline && (
-                <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                  Offline
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-zinc-500">Local-first FSRS trainer</p>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-zinc-100 md:hidden"
-              aria-label="Close menu"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowShortcuts(true)}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-zinc-100"
-              title="Keyboard shortcuts (?)"
-              aria-label="Keyboard shortcuts"
-            >
-              <Keyboard className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !muted;
-                setMuted(next);
-                setSoundMuted(next);
-              }}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-zinc-100"
-              title={muted ? 'Unmute sounds (M)' : 'Mute sounds (M)'}
-              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-            >
-              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-            </button>
-            <div className="flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-amber-400">
-              <Flame className="h-3.5 w-3.5" />
-              {streak}d
-            </div>
-          </div>
-        </div>
-
-        {/* Daily Due Summary & Mistakes Shortcut */}
-        <div className="space-y-2 border-b border-zinc-800/80 px-3 py-3">
-          <div className="flex items-center justify-between px-2 text-xs">
-            <span className="text-zinc-400">Due today</span>
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono font-bold text-emerald-400">
-              {totalDue}
-            </span>
-          </div>
+        {/* Mobile drawer header */}
+        <div className="flex items-center justify-between border-b border-[#1E2633] px-4 py-3 md:hidden">
+          <span className="font-display text-sm font-bold uppercase tracking-wider text-slate-100">
+            Chess Lab
+          </span>
           <button
             type="button"
-            onClick={() => {
-              setSection('mistakes');
-              setMobileMenuOpen(false);
-            }}
-            className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              section === 'mistakes'
-                ? 'border-emerald-500/60 bg-zinc-900 text-emerald-300'
-                : 'border-zinc-800/80 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700'
-            }`}
+            onClick={() => setMobileMenuOpen(false)}
+            className="rounded border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:text-slate-100"
+            aria-label="Close menu"
           >
-            <span className="flex items-center gap-2">
-              <Crosshair className="h-3.5 w-3.5 text-rose-400" />
-              My Mistakes (Stockfish)
-            </span>
-            <span className="rounded-full bg-rose-500/15 px-2 py-0.5 font-mono text-[11px] text-rose-300">
-              {dueMistakes}
-            </span>
+            <X className="h-3.5 w-3.5" />
           </button>
+        </div>
+
+        {/* Top Nav Icons */}
+        <nav aria-label="Primary navigation" className="flex flex-1 flex-col gap-1.5 p-2.5">
           <button
             type="button"
             onClick={() => {
               setSection('puzzles');
               setMobileMenuOpen(false);
             }}
-            className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+            title="Puzzles"
+            aria-label="Puzzles"
+            className={`relative flex items-center gap-3 rounded-lg border px-2.5 py-2.5 transition md:justify-center md:px-0 ${
               section === 'puzzles'
-                ? 'border-emerald-500/60 bg-zinc-900 text-emerald-300'
-                : 'border-zinc-800/80 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700'
+                ? 'border-teal-500/60 bg-teal-500/10 text-teal-400'
+                : 'border-transparent text-slate-400 hover:border-[#1E2633] hover:bg-[#11161F] hover:text-slate-100'
             }`}
           >
-            <span className="flex items-center gap-2">
-              <Puzzle className="h-3.5 w-3.5 text-amber-400" />
-              Puzzles
-            </span>
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] text-amber-300">
-              {duePuzzles}
-            </span>
+            <Puzzle className="h-5 w-5 shrink-0" />
+            <span className="text-xs font-semibold md:hidden">Puzzles</span>
+            {duePuzzles > 0 && (
+              <span className="ml-auto rounded bg-teal-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-teal-300 md:absolute md:-right-1 md:-top-1 md:ml-0 md:border md:border-[#0D1118] md:bg-teal-500 md:px-1 md:py-0 md:text-[9px] md:text-[#0A0D12]">
+                {duePuzzles}
+              </span>
+            )}
           </button>
-        </div>
 
-        {/* Openings List */}
-        <div className="flex-1 space-y-2 overflow-y-auto p-3">
-          <div className="flex items-center justify-between gap-1 px-1 py-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Openings
-            </span>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCatalog(true);
-                  setMobileMenuOpen(false);
-                }}
-                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-zinc-700/80 bg-zinc-800/80 px-1.5 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-zinc-700"
-                title="Browse Opening Library"
-              >
-                <BookMarked className="h-3 w-3 text-emerald-400" />
-                Library
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowImport(true);
-                  setMobileMenuOpen(false);
-                }}
-                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-emerald-500/15 px-1.5 py-1 text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/25"
-              >
-                <Plus className="h-3 w-3" />
-                Import PGN
-              </button>
-            </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSection('mistakes');
+              setMobileMenuOpen(false);
+            }}
+            title="My Mistakes"
+            aria-label="My Mistakes"
+            className={`relative flex items-center gap-3 rounded-lg border px-2.5 py-2.5 transition md:justify-center md:px-0 ${
+              section === 'mistakes'
+                ? 'border-teal-500/60 bg-teal-500/10 text-teal-400'
+                : 'border-transparent text-slate-400 hover:border-[#1E2633] hover:bg-[#11161F] hover:text-slate-100'
+            }`}
+          >
+            <Crosshair className="h-5 w-5 shrink-0" />
+            <span className="text-xs font-semibold md:hidden">My Mistakes</span>
+            {dueMistakes > 0 && (
+              <span className="ml-auto rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-rose-300 md:absolute md:-right-1 md:-top-1 md:ml-0 md:border md:border-[#0D1118] md:bg-rose-500 md:px-1 md:py-0 md:text-[9px] md:text-white">
+                {dueMistakes}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSection('openings');
+              setMobileMenuOpen(false);
+            }}
+            title="Openings"
+            aria-label="Openings"
+            className={`relative flex items-center gap-3 rounded-lg border px-2.5 py-2.5 transition md:justify-center md:px-0 ${
+              section === 'openings'
+                ? 'border-teal-500/60 bg-teal-500/10 text-teal-400'
+                : 'border-transparent text-slate-400 hover:border-[#1E2633] hover:bg-[#11161F] hover:text-slate-100'
+            }`}
+          >
+            <BookOpen className="h-5 w-5 shrink-0" />
+            <span className="text-xs font-semibold md:hidden">Openings</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowCatalog(true);
+              setMobileMenuOpen(false);
+            }}
+            title="Library"
+            aria-label="Library"
+            className="flex items-center gap-3 rounded-lg border border-transparent px-2.5 py-2.5 text-slate-400 transition hover:border-[#1E2633] hover:bg-[#11161F] hover:text-slate-100 md:justify-center md:px-0"
+          >
+            <BookMarked className="h-5 w-5 shrink-0" />
+            <span className="text-xs font-semibold md:hidden">Library</span>
+          </button>
+
+          {/* Mobile-only Repertoire Queue inside drawer */}
+          <div className="mt-3 flex-1 overflow-y-auto border-t border-[#1E2633] pt-3 md:hidden">
+            {renderRepertoireQueue(true)}
           </div>
+        </nav>
 
-          {seeded && repertoires.length === 0 && (
-            <div className="rounded-xl border border-dashed border-zinc-800 px-3 py-4 text-center text-xs text-zinc-500">
-              No openings in your repertoire yet.
-            </div>
+        {/* Bottom Pinned: Offline badge + Backup / Restore */}
+        <div className="flex flex-col gap-1.5 border-t border-[#1E2633] p-2.5">
+          {!isOnline && (
+            <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-center font-mono text-[9px] font-semibold text-amber-300">
+              Offline
+            </span>
           )}
-
-          {repertoires.map((rep) => {
-            const stats = statsByRepertoire.get(rep.id);
-            const pct =
-              stats && stats.totalCards > 0
-                ? Math.round(((stats.totalCards - stats.dueCards) / stats.totalCards) * 100)
-                : 0;
-            const active = section === 'openings' && rep.id === selectedId;
-
-            return (
-              <div
-                key={rep.id}
-                onClick={() => {
-                  setSection('openings');
-                  setSelectedId(rep.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`group cursor-pointer rounded-xl border p-3 transition ${
-                  active
-                    ? 'border-emerald-500/60 bg-zinc-900 shadow-sm'
-                    : 'border-zinc-800/80 bg-zinc-900/30 hover:border-zinc-700 hover:bg-zinc-900/70'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full border ${
-                          rep.color === 'w'
-                            ? 'border-zinc-400 bg-zinc-100'
-                            : 'border-zinc-600 bg-zinc-950'
-                        }`}
-                      />
-                      <span className="truncate text-sm font-semibold text-zinc-100">
-                        {rep.title}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (rep.id === selectedId) {
-                        const fallback = repertoires.find((r) => r.id !== rep.id);
-                        setSelectedId(fallback?.id ?? null);
-                      }
-                      void deleteRepertoire(rep.id);
-                    }}
-                    className="rounded p-1 text-zinc-600 opacity-0 hover:bg-zinc-800 hover:text-rose-400 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
-                    title="Delete opening"
-                    aria-label="Delete opening"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {stats && (
-                  <div className="mt-2.5">
-                    <div className="mb-1 flex items-center justify-between text-[11px]">
-                      <span className="text-zinc-400">
-                        {stats.totalCards - stats.dueCards}/{stats.totalCards} up to date
-                      </span>
-                      <span
-                        className={`font-mono font-semibold ${
-                          stats.dueCards > 0 ? 'text-emerald-400' : 'text-zinc-500'
-                        }`}
-                      >
-                        {stats.dueCards} due
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                      <div
-                        className="h-full rounded-full bg-emerald-500 transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Local Backup Footer */}
-        <div className="flex items-center gap-2 border-t border-zinc-800/80 p-3">
           <button
             type="button"
             onClick={() => void handleExportBackup()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+            title="Backup"
+            aria-label="Backup"
+            className="flex items-center gap-3 rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-2 text-slate-300 hover:border-slate-700 hover:bg-[#151B26] md:justify-center md:px-0"
           >
-            <Download className="h-3.5 w-3.5" />
-            Backup
+            <Download className="h-4 w-4 shrink-0" />
+            <span className="text-xs font-medium md:hidden">Backup</span>
           </button>
           <button
             type="button"
             onClick={() => restoreInputRef.current?.click()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+            title="Restore"
+            aria-label="Restore"
+            className="flex items-center gap-3 rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-2 text-slate-300 hover:border-slate-700 hover:bg-[#151B26] md:justify-center md:px-0"
           >
-            <Upload className="h-3.5 w-3.5" />
-            Restore
+            <Upload className="h-4 w-4 shrink-0" />
+            <span className="text-xs font-medium md:hidden">Restore</span>
           </button>
           <input
             ref={restoreInputRef}
@@ -630,178 +668,287 @@ export function App() {
         </div>
       </aside>
 
-      {/* Main Stage */}
-      <main className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-8">
-        {showWelcome && (
-          <div className="mx-auto mb-4 flex max-w-6xl flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-zinc-900/80 px-3.5 py-2 text-xs">
-            <div className="flex min-w-0 items-center gap-2 text-zinc-300">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-              <span>
-                <strong className="text-zinc-100">Welcome!</strong> Everything runs locally — learn
-                lines below, drill with FSRS, or scan games with Stockfish.
-              </span>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  dismissWelcome();
-                  setShowCatalog(true);
-                }}
-                className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:border-emerald-500/60 hover:text-emerald-300"
-              >
-                50 Openings
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  dismissWelcome();
-                  setSection('openings');
-                  setMode('drill');
-                }}
-                className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:border-emerald-500/60 hover:text-emerald-300"
-              >
-                Try Drill
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  dismissWelcome();
-                  setSection('mistakes');
-                }}
-                className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:border-rose-500/60 hover:text-rose-300"
-              >
-                Scan Games
-              </button>
-              <button
-                type="button"
-                onClick={dismissWelcome}
-                className="rounded-md p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
-                aria-label="Dismiss welcome"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+      {/* Main Stage (Top Telemetry Bar + Workspace) */}
+      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-[#0A0D12]">
+        {section === 'puzzles' ? (
+          <PuzzlesView
+            repertoires={repertoires}
+            statsByRepertoire={statsByRepertoire}
+            selectedRepertoireId={selectedId}
+            onSelectRepertoire={(repId) => {
+              setSelectedId(repId);
+              setSection('openings');
+            }}
+            onDeleteRepertoire={(repId) => {
+              if (repId === selectedId) {
+                const fallback = repertoires.find((r) => r.id !== repId);
+                setSelectedId(fallback?.id ?? null);
+              }
+              void deleteRepertoire(repId);
+            }}
+            onOpenImport={() => setShowImport(true)}
+            streak={streak}
+            totalDue={totalDue}
+            muted={muted}
+            onToggleMute={toggleMute}
+            onOpenShortcuts={() => setShowShortcuts(true)}
+            isOnline={isOnline}
+          />
+        ) : section === 'mistakes' ? (
+          <MistakesView
+            mistakeCards={mistakeCards}
+            repertoires={repertoires}
+            allNodes={allNodes}
+            streak={streak}
+            muted={muted}
+            onToggleMute={toggleMute}
+            onOpenShortcuts={() => setShowShortcuts(true)}
+            isOnline={isOnline}
+          />
+        ) : (
+          <>
+            {/* Top Telemetry Bar (56px) */}
+            <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#1E2633] bg-[#0D1118] px-4 lg:px-6">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <h1 className="font-display text-sm font-bold uppercase tracking-wider text-slate-100">
+                    Chess Lab
+                  </h1>
+                  <span className="rounded border border-teal-500/30 bg-teal-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-400">
+                    FSRS v4
+                  </span>
+                  {!isOnline && (
+                    <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+                      Offline
+                    </span>
+                  )}
+                </div>
 
-        {banner && (
-          <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-2.5 text-xs text-emerald-200">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-emerald-400" />
-              <span>{banner}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              className="text-emerald-400 hover:underline"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {section === 'mistakes' ? (
-          <div className="mx-auto max-w-6xl">
-            <MistakesView
-              mistakeCards={mistakeCards}
-              repertoires={repertoires}
-              allNodes={allNodes}
-            />
-          </div>
-        ) : section === 'puzzles' ? (
-          <div className="mx-auto max-w-6xl">
-            <PuzzlesView />
-          </div>
-        ) : selectedRepertoire ? (
-          <div className="mx-auto max-w-6xl space-y-6">
-            <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800/80 pb-4 sm:flex-nowrap">
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-xl font-bold text-zinc-100">
-                  {selectedRepertoire.title}
-                </h2>
-                {selectedRepertoire.description && (
-                  <p
-                    className="mt-0.5 truncate text-xs text-zinc-400"
-                    title={selectedRepertoire.description}
-                  >
-                    {selectedRepertoire.description}
-                  </p>
+                {section === 'openings' && selectedRepertoire && (
+                  <>
+                    <span className="hidden h-4 w-px bg-[#1E2633] sm:inline-block" />
+                    <h2 className="hidden truncate font-display text-sm font-semibold text-slate-100 sm:block">
+                      {selectedRepertoire.title}
+                    </h2>
+                    <span className="hidden items-center gap-1.5 rounded-full border border-[#1E2633] bg-[#11161F] px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-300 md:inline-flex">
+                      <span
+                        className={`inline-block h-2 w-2 rounded-full border ${
+                          selectedRepertoire.color === 'w'
+                            ? 'border-slate-300 bg-slate-100'
+                            : 'border-slate-600 bg-slate-950'
+                        }`}
+                      />
+                      {selectedRepertoire.color === 'w' ? 'White Repertoire' : 'Black Repertoire'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCatalog(true)}
+                      className="hidden items-center gap-1.5 rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-teal-500/50 hover:bg-[#151B26] lg:inline-flex"
+                    >
+                      <BookMarked className="h-3.5 w-3.5 text-teal-400" />
+                      Library
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowImport(true)}
+                      className="hidden items-center gap-1.5 rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-teal-500/50 hover:bg-[#151B26] sm:inline-flex"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-teal-400" />
+                      Import PGN
+                    </button>
+                  </>
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="hidden items-center gap-1.5 font-mono text-xs tabular-nums md:flex">
+                  <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-amber-400">
+                    <Flame className="h-3.5 w-3.5" />
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500">Streak</span>
+                    <span className="font-bold">{streak}d</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-teal-400">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500">Due</span>
+                    <span className="font-bold">{totalDue}</span>
+                  </div>
+                </div>
+
+                {section === 'openings' && selectedRepertoire && (
+                  <div className="flex items-center gap-0.5 rounded-lg border border-[#1E2633] bg-[#11161F] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setMode('drill')}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                        mode === 'drill'
+                          ? 'bg-teal-400 text-[#0A0D12]'
+                          : 'text-slate-400 hover:text-slate-100'
+                      }`}
+                    >
+                      <Swords className="h-3.5 w-3.5" />
+                      Drill (FSRS)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMode('lesson')}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                        mode === 'lesson'
+                          ? 'bg-teal-400 text-[#0A0D12]'
+                          : 'text-slate-400 hover:text-slate-100'
+                      }`}
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      Learn
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setMode('drill')}
-                  className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                    mode === 'drill'
-                      ? 'bg-emerald-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-100'
-                  }`}
+                  onClick={toggleMute}
+                  className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
+                  title={muted ? 'Unmute sounds (M)' : 'Mute sounds (M)'}
+                  aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
                 >
-                  <Swords className="h-3.5 w-3.5" />
-                  Drill (FSRS)
+                  {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMode('lesson')}
-                  className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                    mode === 'lesson'
-                      ? 'bg-emerald-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-100'
-                  }`}
+                  onClick={() => setShowShortcuts(true)}
+                  className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
+                  title="Keyboard shortcuts (?)"
+                  aria-label="Keyboard shortcuts"
                 >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  Learn
+                  <Keyboard className="h-3.5 w-3.5" />
                 </button>
               </div>
             </header>
 
-            {mode === 'drill' ? (
-              <DrillView
-                repertoire={selectedRepertoire}
-                nodes={selectedNodes}
-                cardsByKey={cardsByKey}
-                onSwitchToLesson={() => setMode('lesson')}
-              />
-            ) : (
-              <LessonView repertoire={selectedRepertoire} nodes={selectedNodes} />
-            )}
-          </div>
-        ) : seeded && repertoires.length === 0 ? (
-          <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
-              <BookMarked className="h-6 w-6" />
+            <div className="flex-1 p-4 lg:p-5">
+              {showWelcome && (
+                <div className="mx-auto mb-4 flex max-w-7xl flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-500/30 bg-[#11161F] px-3.5 py-2 text-xs">
+                  <div className="flex min-w-0 items-center gap-2 text-slate-300">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-teal-400" />
+                    <span>
+                      <strong className="text-slate-100">Welcome!</strong> Everything runs locally —
+                      learn lines below, drill with FSRS, or scan games with Stockfish.
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dismissWelcome();
+                        setShowCatalog(true);
+                      }}
+                      className="rounded border border-[#1E2633] bg-[#0D1118] px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-teal-500/60 hover:text-teal-300"
+                    >
+                      50 Openings
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dismissWelcome();
+                        setSection('openings');
+                        setMode('drill');
+                      }}
+                      className="rounded border border-[#1E2633] bg-[#0D1118] px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-teal-500/60 hover:text-teal-300"
+                    >
+                      Try Drill
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dismissWelcome();
+                        setSection('mistakes');
+                      }}
+                      className="rounded border border-[#1E2633] bg-[#0D1118] px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-rose-300"
+                    >
+                      Scan Games
+                    </button>
+                    <button
+                      type="button"
+                      onClick={dismissWelcome}
+                      className="rounded p-1 text-slate-500 hover:bg-[#151B26] hover:text-slate-200"
+                      aria-label="Dismiss welcome"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {banner && (
+                <div className="mx-auto mb-4 flex max-w-7xl items-center justify-between rounded-lg border border-teal-500/30 bg-[#11161F] px-4 py-2.5 text-xs text-teal-200">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-teal-400" />
+                    <span>{banner}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBanner(null)}
+                    className="font-semibold text-teal-400 hover:underline"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              {selectedRepertoire ? (
+                <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-start gap-4 lg:grid-cols-[270px_1fr] xl:grid-cols-[280px_1fr]">
+                  <div className="hidden rounded-lg border border-[#1E2633] bg-[#11161F] p-3 lg:block">
+                    {renderRepertoireQueue(false)}
+                  </div>
+                  <div className="min-w-0">
+                    {mode === 'drill' ? (
+                      <DrillView
+                        repertoire={selectedRepertoire}
+                        nodes={selectedNodes}
+                        cardsByKey={cardsByKey}
+                        onSwitchToLesson={() => setMode('lesson')}
+                      />
+                    ) : (
+                      <LessonView repertoire={selectedRepertoire} nodes={selectedNodes} />
+                    )}
+                  </div>
+                </div>
+              ) : seeded && repertoires.length === 0 ? (
+                <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center py-16 text-center">
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-teal-500/30 bg-teal-500/10 text-teal-400">
+                    <BookMarked className="h-6 w-6" />
+                  </div>
+                  <h2 className="font-display text-lg font-semibold text-slate-100">
+                    Your repertoire is empty
+                  </h2>
+                  <p className="mt-1.5 text-sm text-slate-400">
+                    Add popular openings from the curated library or import your own PGN to start
+                    drilling.
+                  </p>
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowCatalog(true)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-teal-400 px-4 py-2 text-sm font-semibold text-[#0A0D12] hover:bg-teal-300"
+                    >
+                      <BookMarked className="h-4 w-4" />
+                      Browse Opening Library
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowImport(true)}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#1E2633] bg-[#11161F] px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-[#151B26]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Import PGN
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-full items-center justify-center py-16 text-sm text-slate-500">
+                  Loading openings...
+                </div>
+              )}
             </div>
-            <h2 className="text-lg font-semibold text-zinc-100">Your repertoire is empty</h2>
-            <p className="mt-1.5 text-sm text-zinc-400">
-              Add popular openings from the curated library or import your own PGN to start
-              drilling.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowCatalog(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400"
-              >
-                <BookMarked className="h-4 w-4" />
-                Browse Opening Library
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowImport(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-800"
-              >
-                <Plus className="h-4 w-4" />
-                Import PGN
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex h-full items-center justify-center text-sm text-zinc-500">
-            Loading openings...
-          </div>
+          </>
         )}
       </main>
 
@@ -823,25 +970,27 @@ export function App() {
 
       {showShortcuts && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           onClick={() => setShowShortcuts(false)}
           role="dialog"
           aria-modal="true"
           aria-label="Keyboard Shortcuts"
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
+            className="w-full max-w-md rounded-xl border border-[#1E2633] bg-[#11161F] p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between border-b border-zinc-800 pb-3">
+            <div className="mb-4 flex items-center justify-between border-b border-[#1E2633] pb-3">
               <div className="flex items-center gap-2">
-                <Keyboard className="h-4 w-4 text-emerald-400" />
-                <h3 className="text-sm font-bold text-zinc-100">Keyboard Shortcuts</h3>
+                <Keyboard className="h-4 w-4 text-teal-400" />
+                <h3 className="font-display text-sm font-bold text-slate-100">
+                  Keyboard Shortcuts
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowShortcuts(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                className="rounded-lg p-1 text-slate-400 hover:bg-[#151B26] hover:text-slate-100"
                 aria-label="Close shortcuts"
               >
                 <X className="h-4 w-4" />
@@ -849,31 +998,41 @@ export function App() {
             </div>
             <div className="space-y-3 text-xs">
               {[
-                ['Global', [
-                  ['?', 'Toggle shortcuts help'],
-                  ['M', 'Mute / unmute sounds'],
-                  ['Esc', 'Close modal / cancel edit'],
-                ]],
-                ['Drill & Mistakes', [
-                  ['H', 'Show hint arrow'],
-                  ['Space / Enter', 'Continue to next card'],
-                  ['2 / 3 / 4', 'Rate Hard / Good / Easy'],
-                ]],
-                ['Learn Mode', [
-                  ['← / →', 'Previous / next move'],
-                  ['Home', 'Jump to start position'],
-                  ['E', 'Edit current move note'],
-                ]],
+                [
+                  'Global',
+                  [
+                    ['?', 'Toggle shortcuts help'],
+                    ['M', 'Mute / unmute sounds'],
+                    ['Esc', 'Close modal / cancel edit'],
+                  ],
+                ],
+                [
+                  'Puzzles, Drill & Mistakes',
+                  [
+                    ['H', 'Show hint arrow'],
+                    ['Space', 'Show solution / continue'],
+                    ['Enter', 'Next puzzle / card'],
+                    ['2 / 3 / 4', 'Rate Hard / Good / Easy'],
+                  ],
+                ],
+                [
+                  'Learn Mode',
+                  [
+                    ['← / →', 'Previous / next move'],
+                    ['Home', 'Jump to start position'],
+                    ['E', 'Edit current move note'],
+                  ],
+                ],
               ].map(([group, rows]) => (
                 <div key={group as string}>
-                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  <div className="mb-1.5 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     {group as string}
                   </div>
                   <div className="space-y-1">
                     {(rows as [string, string][]).map(([key, label]) => (
                       <div key={key} className="flex items-center justify-between py-0.5">
-                        <span className="text-zinc-300">{label}</span>
-                        <kbd className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+                        <span className="text-slate-300">{label}</span>
+                        <kbd className="rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-200">
                           {key}
                         </kbd>
                       </div>

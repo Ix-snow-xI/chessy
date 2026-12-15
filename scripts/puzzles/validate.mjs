@@ -45,10 +45,13 @@ const PuzzleMoveSchema = z.object({
   altUcis: z.array(UciMoveSchema).max(32).optional(),
 });
 
+const PuzzleDifficultySchema = z.enum(['easy', 'medium', 'hard']);
+
 const PuzzlePackFilePuzzleSchema = z.object({
   id: z.string().min(1).max(128).optional(),
   number: z.number().int().positive().max(100_000).optional(),
   chapter: z.string().min(1).max(200).optional(),
+  difficulty: PuzzleDifficultySchema.optional(),
   fen: SafeFenSchema,
   prompt: z.string().min(1).max(1000).optional(),
   moves: z.array(PuzzleMoveSchema).min(1).max(64),

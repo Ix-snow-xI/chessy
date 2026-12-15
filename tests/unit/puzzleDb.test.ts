@@ -84,8 +84,8 @@ describe('puzzle DB helpers', () => {
     }) as never);
 
     await ensureStarterPuzzlesSeeded();
-    expect(putMeta).toHaveBeenCalledWith({ key: 'starterPuzzlesSeeded', value: '1' });
-    expect(putMeta).toHaveBeenCalledWith({ key: 'polgar5334Seeded', value: '1' });
+    expect(putMeta).toHaveBeenCalledWith({ key: 'starterPuzzlesSeeded_v2', value: '1' });
+    expect(putMeta).toHaveBeenCalledWith({ key: 'polgar5334Seeded_v2', value: '1' });
   });
 
   it('recordPuzzleOutcome updates puzzle status, creates puzzle card, logs review, and updates streak', async () => {

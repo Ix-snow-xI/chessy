@@ -135,3 +135,30 @@ export function isCardDue(card: CardRecord, now: Date = new Date()): boolean {
   const isLearning = card.state === 1 || card.state === 3;
   return dueMs <= now.getTime() + (isLearning ? LEARN_AHEAD_MS : 0);
 }
+
+export function formatFsrsInterval(dueIso: string, now: Date = new Date()): string {
+  const diffMs = Math.max(0, new Date(dueIso).getTime() - now.getTime());
+  const mins = Math.round(diffMs / 60_000);
+  if (mins < 1) return '<1m';
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.round(diffMs / 3_600_000);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.round(diffMs / 86_400_000);
+  if (days < 30) return `${days}d`;
+  const months = Math.round(days / 30);
+  if (months < 12) return `${months}mo`;
+  const years = Math.round(days / 365);
+  return `${years}y`;
+}
+
+export function previewFsrsIntervals(
+  card: CardRecord,
+  now: Date = new Date(),
+): { again: string; hard: string; good: string; easy: string } {
+  return {
+    again: formatFsrsInterval(scheduleReview(card, 1, now).due, now),
+    hard: formatFsrsInterval(scheduleReview(card, 2, now).due, now),
+    good: formatFsrsInterval(scheduleReview(card, 3, now).due, now),
+    easy: formatFsrsInterval(scheduleReview(card, 4, now).due, now),
+  };
+}

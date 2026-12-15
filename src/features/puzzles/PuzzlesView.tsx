@@ -11,16 +11,24 @@ import { Chess } from 'chess.js';
 import {
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
   Eye,
+  Flame,
+  Keyboard,
   Lightbulb,
   Loader2,
+  Plus,
   Puzzle,
   Sparkles,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { ChessBoard } from '../../components/ChessBoard';
+import type { getRepertoireStats } from '../../core/chess/drillPlanner';
+import { positionKey } from '../../core/chess/positionKey';
 import { StockfishWorkerEngine } from '../../core/engine/stockfishWorker';
 import { makePuzzleCardKey } from '../../core/puzzles/puzzlePack';
 import {
@@ -28,13 +36,15 @@ import {
   evaluatePuzzleMove,
   type EngineAlternateResult,
 } from '../../core/puzzles/puzzleSession';
-import { isCardDue } from '../../core/scheduler/fsrs';
+import { createNewCard, isCardDue, previewFsrsIntervals } from '../../core/scheduler/fsrs';
 import { playSound } from '../../core/sound';
 import type {
   Arrow,
   CardRecord,
+  PuzzleDifficulty,
   PuzzleRecord,
   PuzzleStatus,
+  Repertoire,
   ReviewRating,
 } from '../../core/validation/schemas';
 import {
@@ -46,6 +56,7 @@ import {
 
 type PuzzleViewMode = 'book' | 'due';
 type StatusFilter = 'all' | PuzzleStatus;
+type DifficultyFilter = 'all' | PuzzleDifficulty;
 
 interface CheckingAlternateState {
   playedUci: string;
@@ -131,7 +142,35 @@ function buildMoveLabels(startFen: string, solutionSans: string[]): string[] {
   });
 }
 
-export function PuzzlesView() {
+export interface PuzzlesViewProps {
+  repertoires?: Repertoire[];
+  statsByRepertoire?: Map<string, ReturnType<typeof getRepertoireStats>>;
+  selectedRepertoireId?: string | null;
+  onSelectRepertoire?: (repertoireId: string) => void;
+  onDeleteRepertoire?: (repertoireId: string) => void;
+  onOpenImport?: () => void;
+  streak?: number;
+  totalDue?: number;
+  muted?: boolean;
+  onToggleMute?: () => void;
+  onOpenShortcuts?: () => void;
+  isOnline?: boolean;
+}
+
+export function PuzzlesView({
+  repertoires = [],
+  statsByRepertoire,
+  selectedRepertoireId = null,
+  onSelectRepertoire,
+  onDeleteRepertoire,
+  onOpenImport,
+  streak = 0,
+  totalDue = 0,
+  muted = false,
+  onToggleMute,
+  onOpenShortcuts,
+  isOnline = true,
+}: PuzzlesViewProps) {
   const rawPacks = useLiveQuery(() => db.puzzlePacks.toArray(), [], []);
   const packs = useMemo(
     () =>
@@ -153,6 +192,7 @@ export function PuzzlesView() {
   const [selectedPackId, setSelectedPackId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<PuzzleViewMode>('book');
   const [chapterFilter, setChapterFilter] = useState<string>('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [banner, setBanner] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
 
@@ -231,32 +271,35 @@ export function PuzzlesView() {
     return Array.from(list);
   }, [selectedPack, packPuzzles]);
 
-  const chapterScopedPuzzles = useMemo(() => {
-    if (chapterFilter === 'all') return packPuzzles;
-    return packPuzzles.filter((p) => p.chapter === chapterFilter);
-  }, [packPuzzles, chapterFilter]);
+  const scopedPuzzles = useMemo(() => {
+    return packPuzzles.filter((p) => {
+      if (chapterFilter !== 'all' && p.chapter !== chapterFilter) return false;
+      if (difficultyFilter !== 'all' && p.difficulty !== difficultyFilter) return false;
+      return true;
+    });
+  }, [packPuzzles, chapterFilter, difficultyFilter]);
 
   const dueCountInPack = useMemo(() => {
     const now = new Date();
     let count = 0;
-    for (const p of chapterScopedPuzzles) {
+    for (const p of scopedPuzzles) {
       const card = cardsByKey.get(makePuzzleCardKey(p));
       if (card && isCardDue(card, now)) count += 1;
     }
     return count;
-  }, [chapterScopedPuzzles, cardsByKey]);
+  }, [scopedPuzzles, cardsByKey]);
 
   const solvedCountInScope = useMemo(
-    () => chapterScopedPuzzles.filter((p) => p.status === 'solved').length,
-    [chapterScopedPuzzles],
+    () => scopedPuzzles.filter((p) => p.status === 'solved').length,
+    [scopedPuzzles],
   );
 
   const filteredPuzzles = useMemo(() => {
     const now = new Date();
     const statusFiltered =
       statusFilter === 'all'
-        ? chapterScopedPuzzles
-        : chapterScopedPuzzles.filter((p) => p.status === statusFilter);
+        ? scopedPuzzles
+        : scopedPuzzles.filter((p) => p.status === statusFilter);
 
     if (viewMode === 'book') return statusFiltered;
 
@@ -271,7 +314,7 @@ export function PuzzlesView() {
         const byDue = dueA.localeCompare(dueB);
         return byDue !== 0 ? byDue : a.number - b.number;
       });
-  }, [chapterScopedPuzzles, statusFilter, viewMode, cardsByKey]);
+  }, [scopedPuzzles, statusFilter, viewMode, cardsByKey]);
 
   const flushPendingCleanSolve = useCallback(async () => {
     const pending = postSolveRef.current;
@@ -554,9 +597,8 @@ export function PuzzlesView() {
     }
   }, [submitting, flushPendingCleanSolve, activePuzzle, activePuzzleId, filteredPuzzles, resetAttemptState]);
 
-  // Enter advances on post-solve panel
+  // Keyboard shortcuts: Enter advances post-solve; H triggers Hint, Space triggers Show Solution
   useEffect(() => {
-    if (!postSolve) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.metaKey ||
@@ -568,14 +610,25 @@ export function PuzzlesView() {
       ) {
         return;
       }
-      if (e.key === 'Enter') {
+      if (postSolve) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          void handleNextPuzzle();
+        }
+        return;
+      }
+      if (!activePuzzle || checkingAlternate || validAlternate) return;
+      if (e.key === 'h' || e.key === 'H') {
         e.preventDefault();
-        void handleNextPuzzle();
+        handleHint();
+      } else if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        handleShowSolution();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [postSolve, handleNextPuzzle]);
+  }, [postSolve, activePuzzle, checkingAlternate, validAlternate, handleNextPuzzle]);
 
   const handleImportPack = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -587,6 +640,7 @@ export function PuzzlesView() {
       pendingPackIdRef.current = result.pack.id;
       setSelectedPackId(result.pack.id);
       setChapterFilter('all');
+      setDifficultyFilter('all');
       setStatusFilter('all');
       resetAttemptState();
       setActivePuzzleId(null);
@@ -614,6 +668,7 @@ export function PuzzlesView() {
     setActivePuzzleId(null);
     await deletePuzzlePack(id);
     setChapterFilter('all');
+    setDifficultyFilter('all');
     setStatusFilter('all');
     setBanner({ kind: 'info', text: `Deleted pack "${title}".` });
   };
@@ -633,6 +688,13 @@ export function PuzzlesView() {
     setChapterFilter(nextChapter);
   };
 
+  const handleSelectDifficulty = async (nextDifficulty: DifficultyFilter) => {
+    await flushPendingCleanSolve();
+    resetAttemptState();
+    setActivePuzzleId(null);
+    setDifficultyFilter(nextDifficulty);
+  };
+
   const handleSelectStatus = async (nextStatus: StatusFilter) => {
     await flushPendingCleanSolve();
     resetAttemptState();
@@ -646,6 +708,7 @@ export function PuzzlesView() {
     resetAttemptState();
     setActivePuzzleId(null);
     setChapterFilter('all');
+    setDifficultyFilter('all');
     setStatusFilter('all');
     setSelectedPackId(packId);
   };
@@ -717,26 +780,55 @@ export function PuzzlesView() {
   ]);
 
   const progressPct =
-    chapterScopedPuzzles.length > 0
-      ? Math.round((solvedCountInScope / chapterScopedPuzzles.length) * 100)
+    scopedPuzzles.length > 0
+      ? Math.round((solvedCountInScope / scopedPuzzles.length) * 100)
       : 0;
 
+  const fsrsPreview = useMemo(() => {
+    if (!activePuzzle) return null;
+    const card =
+      cardsByKey.get(makePuzzleCardKey(activePuzzle)) ??
+      createNewCard(
+        'puzzle',
+        positionKey(activePuzzle.fen),
+        activePuzzle.solutionUcis[0] ?? 'e2e4',
+        activePuzzle.solutionUcis.slice(0, 1),
+      );
+    return previewFsrsIntervals(card);
+  }, [activePuzzle, cardsByKey]);
+
+  const totalUserMoves = activePuzzle ? Math.ceil(activePuzzle.solutionUcis.length / 2) : 0;
+  const currentUserMove = activePuzzle
+    ? Math.min(totalUserMoves, Math.floor(plyIndex / 2) + 1)
+    : 0;
+
   return (
-    <div className="space-y-5">
-      {/* Header & Pack Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-1 flex-col">
+      {/* Top Telemetry Bar (56px) */}
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#1E2633] bg-[#0D1118] px-4 py-2 lg:px-5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
-            <Puzzle className="h-5 w-5 text-amber-400" />
-            <h2 className="text-xl font-bold text-zinc-100">Puzzles</h2>
+            <h1 className="font-display text-sm font-bold uppercase tracking-wider text-slate-100">
+              Chess Lab
+            </h1>
+            <span className="rounded border border-teal-500/30 bg-teal-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-400">
+              FSRS
+            </span>
+            {!isOnline && (
+              <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+                Offline
+              </span>
+            )}
           </div>
+
+          <span className="hidden h-4 w-px bg-[#1E2633] sm:inline-block" />
 
           {packs.length > 0 && (
             <select
               aria-label="Puzzle pack"
               value={selectedPackId ?? ''}
               onChange={(e) => void handleSelectPack(e.target.value)}
-              className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-emerald-500 focus:outline-none"
+              className="rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-medium text-slate-100 focus:border-teal-400 focus:outline-none"
             >
               {packs.map((pack) => (
                 <option key={pack.id} value={pack.id}>
@@ -749,10 +841,10 @@ export function PuzzlesView() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
+            className="flex items-center gap-1.5 rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-teal-500/50 hover:bg-[#151B26]"
           >
-            <Upload className="h-3.5 w-3.5 text-emerald-400" />
-            Import JSON Pack
+            <Upload className="h-3.5 w-3.5 text-teal-400" />
+            Import JSON
           </button>
           <input
             ref={fileInputRef}
@@ -766,411 +858,682 @@ export function PuzzlesView() {
             <button
               type="button"
               onClick={() => void handleDeletePack()}
-              className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:border-rose-500/50 hover:text-rose-300"
+              className="flex items-center gap-1 rounded-lg border border-[#1E2633] bg-[#11161F] px-2 py-1 text-xs font-medium text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
               title="Delete Pack"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Delete Pack
+              Delete
             </button>
           )}
         </div>
 
-        {/* Mode Toggle */}
-        <div className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
-          <button
-            type="button"
-            onClick={() => void handleSelectMode('book')}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              viewMode === 'book'
-                ? 'bg-emerald-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            Book Order
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSelectMode('due')}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              viewMode === 'due'
-                ? 'bg-emerald-500 text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Due Reviews (FSRS)
-            <span
-              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
-                viewMode === 'due'
-                  ? 'bg-zinc-950/20 text-zinc-950'
-                  : 'bg-amber-500/20 text-amber-300'
+        {/* Right: STREAK, DUE, Segmented Mode Toggle, Mute & Shortcuts */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden items-center gap-1.5 font-mono text-xs tabular-nums md:flex">
+            <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-amber-400">
+              <Flame className="h-3.5 w-3.5" />
+              <span className="text-[10px] uppercase tracking-wider text-slate-500">Streak</span>
+              <span className="font-bold">{streak}d</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-teal-400">
+              <span className="text-[10px] uppercase tracking-wider text-slate-500">Due</span>
+              <span className="font-bold">{totalDue}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-0.5 rounded-lg border border-[#1E2633] bg-[#11161F] p-0.5">
+            <button
+              type="button"
+              onClick={() => void handleSelectMode('book')}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                viewMode === 'book'
+                  ? 'bg-teal-400 text-[#0A0D12]'
+                  : 'text-slate-400 hover:text-slate-100'
               }`}
             >
-              {dueCountInPack}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {banner && (
-        <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
-            banner.kind === 'error'
-              ? 'border-rose-500/40 bg-rose-950/25 text-rose-200'
-              : 'border-emerald-500/30 bg-emerald-950/25 text-emerald-200'
-          }`}
-        >
-          <span>{banner.text}</span>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            className="font-semibold hover:underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Filter & Progress Bar */}
-      {selectedPack && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              aria-label="Chapter filter"
-              value={chapterFilter}
-              onChange={(e) => void handleSelectChapter(e.target.value)}
-              className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+              <BookOpen className="h-3.5 w-3.5" />
+              Book Order
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSelectMode('due')}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                viewMode === 'due'
+                  ? 'bg-teal-400 text-[#0A0D12]'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
             >
-              <option value="all">All Chapters</option>
-              {chapters.map((ch) => (
-                <option key={ch} value={ch}>
-                  {ch}
-                </option>
-              ))}
-            </select>
-
-            <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 p-1">
-              {(
-                [
-                  ['all', 'All'],
-                  ['unsolved', 'Unsolved'],
-                  ['failed', 'Failed'],
-                  ['solved', 'Solved'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => void handleSelectStatus(value)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                    statusFilter === value
-                      ? 'bg-zinc-800 text-emerald-400'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex min-w-[180px] items-center gap-3">
-            <div className="flex-1">
-              <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-400">
-                <span>Progress</span>
-                <span className="font-mono text-zinc-200">
-                  {solvedCountInScope}/{chapterScopedPuzzles.length} ({progressPct}%)
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Main Content */}
-      {!selectedPack ? (
-        <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
-          <Puzzle className="mx-auto mb-3 h-8 w-8 text-amber-400" />
-          <h3 className="text-base font-semibold text-zinc-100">No puzzle packs loaded</h3>
-          <p className="mt-1 text-xs text-zinc-400">
-            Import a JSON puzzle pack to start solving tactics and scheduling reviews with FSRS.
-          </p>
-        </div>
-      ) : !activePuzzle ? (
-        <div className="mx-auto max-w-lg rounded-2xl border border-emerald-500/30 bg-zinc-900 p-8 text-center">
-          <Sparkles className="mx-auto mb-3 h-7 w-7 text-emerald-400" />
-          <h3 className="text-lg font-bold text-zinc-100">
-            {viewMode === 'due' ? 'No due puzzle reviews' : 'No matching puzzles'}
-          </h3>
-          <p className="mt-1.5 text-xs text-zinc-400">
-            {viewMode === 'due'
-              ? 'Solve puzzles in Book Order first or wait for scheduled FSRS reviews.'
-              : 'Adjust the chapter or status filter to view more puzzles.'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(320px,600px)_1fr]">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-full max-w-[600px] rounded-xl border border-zinc-800 bg-zinc-900/80 px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-zinc-300">
-                  #{activePuzzle.number} · {activePuzzle.chapter} · {activePuzzle.prompt}
-                </div>
-                {activePuzzle.pageRef && (
-                  <span className="rounded bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
-                    {activePuzzle.pageRef}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <ChessBoard
-              fen={boardView.fen}
-              orientation={activePuzzle.sideToMove}
-              interactive={boardView.interactive}
-              lastMove={boardView.lastMove}
-              arrows={boardView.arrows}
-              resetNonce={resetNonce}
-              onMove={(uci, san) => void handleBoardMove(uci, san)}
-            />
-
-            {!postSolve && (
-              <div className="flex w-full max-w-[600px] items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2">
-                <span className="text-xs text-zinc-400">
-                  {activePuzzle.sideToMove === 'w' ? 'White to move' : 'Black to move'}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleHint}
-                    disabled={
-                      Boolean(checkingAlternate) ||
-                      Boolean(validAlternate) ||
-                      isOpponentAutoReply
-                    }
-                    className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-zinc-800 disabled:opacity-40"
-                  >
-                    <Lightbulb className="h-3.5 w-3.5" />
-                    Hint
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleShowSolution}
-                    disabled={Boolean(checkingAlternate) || Boolean(validAlternate)}
-                    className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    Show Solution
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Panel */}
-          <div className="space-y-4">
-            {checkingAlternate && (
-              <div className="flex items-center gap-2.5 rounded-xl border border-sky-500/40 bg-sky-950/25 p-4 text-xs font-medium text-sky-200">
-                <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-                <span>Checking alternate with Stockfish...</span>
-              </div>
-            )}
-
-            {validAlternate && (
-              <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-semibold text-emerald-300">
-                      Valid alternate: {validAlternate.playedSan}
-                    </div>
-                    <p className="mt-1 text-xs text-zinc-300">
-                      {validAlternate.result.reason === 'forced-mate'
-                        ? 'Stockfish found a forced mate with this move.'
-                        : 'Stockfish confirms this move is within 50 cp of the book solution.'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCountAlternateAsSolved}
-                    className="shrink-0 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
-                  >
-                    Count as Solved
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {wrongMoveSan && !postSolve && !checkingAlternate && !validAlternate && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 p-4 text-xs text-rose-200">
-                <span className="font-semibold">{wrongMoveSan}</span> is not the best move (rated
-                Again in FSRS). Try again or use Hint / Show Solution.
-              </div>
-            )}
-
-            {postSolve ? (
-              <div
-                className={`rounded-xl border p-5 ${
-                  postSolve.failed
-                    ? 'border-amber-500/40 bg-amber-950/20'
-                    : 'border-emerald-500/40 bg-emerald-950/20'
+              <Sparkles className="h-3.5 w-3.5" />
+              Due Reviews
+              <span
+                className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  viewMode === 'due'
+                    ? 'bg-[#0A0D12]/20 text-[#0A0D12]'
+                    : 'bg-amber-500/15 text-amber-300'
                 }`}
               >
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2
-                      className={`h-5 w-5 ${
-                        postSolve.failed ? 'text-amber-400' : 'text-emerald-400'
-                      }`}
-                    />
-                    <span className="text-sm font-bold text-zinc-100">
-                      {postSolve.failed ? 'Puzzle Complete (Rated Again)' : 'Solved!'}
+                {dueCountInPack}
+              </span>
+            </button>
+          </div>
+
+          {onToggleMute && (
+            <button
+              type="button"
+              onClick={onToggleMute}
+              className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
+              title={muted ? 'Unmute sounds (M)' : 'Mute sounds (M)'}
+              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+            </button>
+          )}
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              onClick={onOpenShortcuts}
+              className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+            >
+              <Keyboard className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="flex-1 p-4 lg:p-5">
+        {banner && (
+          <div
+            className={`mx-auto mb-4 flex max-w-[1440px] items-center justify-between rounded-lg border px-4 py-2 text-xs ${
+              banner.kind === 'error'
+                ? 'border-rose-500/40 bg-rose-950/30 text-rose-200'
+                : 'border-teal-500/30 bg-[#11161F] text-teal-200'
+            }`}
+          >
+            <span>{banner.text}</span>
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              className="font-semibold hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* 3-Column Main Workspace */}
+        <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-start gap-4 lg:grid-cols-[270px_minmax(340px,1fr)_320px] xl:grid-cols-[280px_minmax(420px,600px)_340px]">
+          {/* Left Column: Repertoire Queue & Pack Progress */}
+          <div className="space-y-4">
+            {/* Repertoire Queue */}
+            <section className="rounded-lg border border-[#1E2633] bg-[#11161F] p-3">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Repertoire Queue
+                </span>
+                {onOpenImport && (
+                  <button
+                    type="button"
+                    onClick={onOpenImport}
+                    className="inline-flex items-center gap-1 rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 text-[11px] font-medium text-teal-400 hover:border-teal-500/50"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Import
+                  </button>
+                )}
+              </div>
+
+              {repertoires.length === 0 ? (
+                <div className="rounded border border-dashed border-[#1E2633] bg-[#0D1118] px-2.5 py-3 text-center text-xs text-slate-500">
+                  No openings yet.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {repertoires.map((rep) => {
+                    const stats = statsByRepertoire?.get(rep.id);
+                    const upToDate = stats ? stats.totalCards - stats.dueCards : 0;
+                    const pct =
+                      stats && stats.totalCards > 0
+                        ? Math.round((upToDate / stats.totalCards) * 100)
+                        : 0;
+                    const isSelected = rep.id === selectedRepertoireId;
+
+                    return (
+                      <div
+                        key={rep.id}
+                        onClick={() => onSelectRepertoire?.(rep.id)}
+                        className={`group cursor-pointer rounded-md border p-2.5 transition ${
+                          isSelected
+                            ? 'border-teal-500/40 bg-[#151B26]'
+                            : 'border-[#1E2633] bg-[#0D1118] hover:border-slate-700 hover:bg-[#151B26]/80'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={`inline-block h-2 w-2 shrink-0 rounded-full border ${
+                                rep.color === 'w'
+                                  ? 'border-slate-300 bg-slate-100'
+                                  : 'border-slate-600 bg-slate-950'
+                              }`}
+                            />
+                            <span className="truncate text-xs font-semibold text-slate-100">
+                              {rep.title}
+                            </span>
+                          </div>
+                          {onDeleteRepertoire && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteRepertoire(rep.id);
+                              }}
+                              className="rounded p-0.5 text-slate-600 opacity-0 hover:text-rose-400 group-hover:opacity-100"
+                              title="Delete opening"
+                              aria-label="Delete opening"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                        {stats && (
+                          <div className="mt-1.5">
+                            <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
+                              <span className="text-slate-400">
+                                {upToDate}/{stats.totalCards} up to date
+                              </span>
+                              <span className={stats.dueCards > 0 ? 'font-semibold text-teal-400' : 'text-slate-500'}>
+                                {stats.dueCards} due
+                              </span>
+                            </div>
+                            <div className="h-1 w-full overflow-hidden rounded-full bg-[#1E2633]">
+                              <div
+                                className="h-full rounded-full bg-teal-400 transition-all"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Pack Progress & Filters */}
+            {selectedPack && (
+              <section className="space-y-3 rounded-lg border border-[#1E2633] bg-[#11161F] p-3">
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span className="font-display font-semibold uppercase tracking-wider text-slate-400">
+                      Pack Progress
                     </span>
-                    {!postSolve.failed && (
-                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                        {postSolve.selectedRating === 2
-                          ? 'Rated Hard'
-                          : postSolve.selectedRating === 4
-                            ? 'Rated Easy'
-                            : 'Rated Good'}
-                      </span>
-                    )}
+                    <span className="font-mono font-semibold tabular-nums text-teal-400">
+                      {solvedCountInScope}/{scopedPuzzles.length} ({progressPct}%)
+                    </span>
                   </div>
-                  <span className="text-xs text-zinc-400">
-                    {(postSolve.durationMs / 1000).toFixed(1)}s
-                  </span>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E2633]">
+                    <div
+                      className="h-full rounded-full bg-teal-400 transition-all"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
                 </div>
 
-                {postSolve.puzzle.explanation && (
-                  <p className="mb-4 text-sm leading-relaxed text-zinc-200">
-                    {postSolve.puzzle.explanation}
-                  </p>
-                )}
-
-                <div className="mb-4">
-                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Solution Moves
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
+                {/* All / Unsolved / Failed filter pills */}
+                <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#1E2633] bg-[#0D1118] p-1">
+                  {(
+                    [
+                      ['all', 'All'],
+                      ['unsolved', 'Unsolved'],
+                      ['failed', 'Failed'],
+                    ] as const
+                  ).map(([value, label]) => (
                     <button
+                      key={value}
                       type="button"
-                      onClick={() => setInspectPly(0)}
-                      className={`rounded-md border px-2 py-1 text-xs font-medium ${
-                        inspectPly === 0
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                          : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                      onClick={() => void handleSelectStatus(value)}
+                      className={`rounded px-2 py-1 text-[11px] font-semibold transition ${
+                        statusFilter === value
+                          ? 'bg-teal-400/15 text-teal-400'
+                          : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      Start
+                      {label}
                     </button>
-                    {moveLabels.map((label, idx) => (
+                  ))}
+                </div>
+
+                {/* Chapter & Difficulty Filters */}
+                <div className="space-y-2 border-t border-[#1E2633] pt-2.5">
+                  <select
+                    aria-label="Chapter filter"
+                    value={chapterFilter}
+                    onChange={(e) => void handleSelectChapter(e.target.value)}
+                    className="w-full rounded border border-[#1E2633] bg-[#0D1118] px-2 py-1 text-xs text-slate-200 focus:border-teal-400 focus:outline-none"
+                  >
+                    <option value="all">All Chapters</option>
+                    {chapters.map((ch) => (
+                      <option key={ch} value={ch}>
+                        {ch}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div
+                    role="group"
+                    aria-label="Difficulty filter"
+                    className="grid grid-cols-4 gap-1 rounded border border-[#1E2633] bg-[#0D1118] p-0.5"
+                  >
+                    {(
+                      [
+                        ['all', 'All'],
+                        ['easy', 'Easy'],
+                        ['medium', 'Med'],
+                        ['hard', 'Hard'],
+                      ] as const
+                    ).map(([value, label]) => (
                       <button
-                        key={idx}
+                        key={value}
                         type="button"
-                        onClick={() => setInspectPly(idx + 1)}
-                        className={`rounded-md border px-2 py-1 font-mono text-xs ${
-                          inspectPly === idx + 1
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                            : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-600'
+                        onClick={() => void handleSelectDifficulty(value)}
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-medium transition ${
+                          difficultyFilter === value
+                            ? 'bg-[#1E2633] text-teal-400'
+                            : 'text-slate-400 hover:text-slate-200'
                         }`}
                       >
                         {label}
                       </button>
                     ))}
-                    {postSolve.alternateResult && (
-                      <button
-                        type="button"
-                        onClick={() => setInspectPly(-1)}
-                        className={`rounded-md border px-2 py-1 font-mono text-xs ${
-                          inspectPly === -1
-                            ? 'border-sky-500 bg-sky-500/15 text-sky-300'
-                            : 'border-zinc-700 bg-zinc-900 text-sky-300 hover:border-zinc-600'
-                        }`}
-                      >
-                        Alt: {postSolve.alternateResult.playedSan}
-                      </button>
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+
+          {/* Center Column: Board Stage */}
+          {!selectedPack ? (
+            <div className="lg:col-span-2 rounded-lg border border-dashed border-[#1E2633] bg-[#11161F] p-8 text-center">
+              <Puzzle className="mx-auto mb-3 h-8 w-8 text-amber-400" />
+              <h2 className="font-display text-base font-semibold text-slate-100">
+                No puzzle packs loaded
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Import a JSON puzzle pack to start solving tactics and scheduling reviews with FSRS.
+              </p>
+            </div>
+          ) : !activePuzzle ? (
+            <div className="lg:col-span-2 rounded-lg border border-teal-500/30 bg-[#11161F] p-8 text-center">
+              <Sparkles className="mx-auto mb-3 h-7 w-7 text-teal-400" />
+              <h2 className="font-display text-lg font-bold text-slate-100">
+                {viewMode === 'due' ? 'No due puzzle reviews' : 'No matching puzzles'}
+              </h2>
+              <p className="mt-1.5 text-xs text-slate-400">
+                {viewMode === 'due'
+                  ? 'Solve puzzles in Book Order first or wait for scheduled FSRS reviews.'
+                  : 'Adjust the chapter, difficulty, or status filter to view more puzzles.'}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-col items-center gap-3">
+                {/* Thin Header Bar */}
+                <div className="flex w-full max-w-[600px] items-center justify-between gap-2 rounded-lg border border-[#1E2633] bg-[#11161F] px-3.5 py-2">
+                  <div className="min-w-0 truncate text-xs font-semibold text-slate-200">
+                    <span className="font-mono tabular-nums text-teal-400">
+                      #{activePuzzle.number}
+                    </span>{' '}
+                    · {activePuzzle.chapter}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
+                    <span className="rounded border border-[#1E2633] bg-[#0D1118] px-2 py-0.5 text-slate-300">
+                      {totalUserMoves} {totalUserMoves === 1 ? 'move' : 'moves'}
+                    </span>
+                    {activePuzzle.pageRef && (
+                      <span className="rounded border border-[#1E2633] bg-[#0D1118] px-2 py-0.5 text-slate-400">
+                        {activePuzzle.pageRef}
+                      </span>
                     )}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
-                  {!postSolve.failed ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-zinc-500">FSRS:</span>
+                {/* 8x8 Chessboard */}
+                <div className="w-full max-w-[600px] overflow-hidden rounded-lg border border-[#1E2633]">
+                  <ChessBoard
+                    fen={boardView.fen}
+                    orientation={activePuzzle.sideToMove}
+                    interactive={boardView.interactive}
+                    lastMove={boardView.lastMove}
+                    arrows={boardView.arrows}
+                    resetNonce={resetNonce}
+                    onMove={(uci, san) => void handleBoardMove(uci, san)}
+                  />
+                </div>
+
+                {/* Bottom Action Bar */}
+                <div className="flex w-full max-w-[600px] items-center justify-between gap-2 rounded-lg border border-[#1E2633] bg-[#11161F] px-3.5 py-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-block h-2.5 w-2.5 rounded-sm border ${
+                        activePuzzle.sideToMove === 'w'
+                          ? 'border-slate-300 bg-slate-100'
+                          : 'border-slate-600 bg-slate-950'
+                      }`}
+                    />
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                      {activePuzzle.sideToMove === 'w' ? 'White to move' : 'Black to move'}
+                    </span>
+                  </div>
+
+                  {!postSolve && (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        disabled={submitting}
-                        onClick={() =>
-                          setPostSolve((prev) =>
-                            prev ? { ...prev, selectedRating: 2 } : prev,
-                          )
+                        onClick={handleHint}
+                        disabled={
+                          Boolean(checkingAlternate) ||
+                          Boolean(validAlternate) ||
+                          isOpponentAutoReply
                         }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                          postSolve.selectedRating === 2
-                            ? 'border-amber-500 bg-amber-500/20 text-amber-200'
-                            : 'border-zinc-700 bg-zinc-900 text-amber-300 hover:border-amber-500'
-                        }`}
+                        className="flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-[#0D1118] px-2.5 py-1 text-xs font-medium text-amber-300 hover:border-amber-400/60 hover:bg-[#151B26] disabled:opacity-40"
                       >
-                        Hard
+                        <kbd className="rounded border border-[#1E2633] bg-[#11161F] px-1 font-mono text-[10px] text-amber-400">
+                          H
+                        </kbd>
+                        <Lightbulb className="h-3.5 w-3.5" />
+                        Hint
                       </button>
                       <button
                         type="button"
-                        disabled={submitting}
-                        onClick={() =>
-                          setPostSolve((prev) =>
-                            prev ? { ...prev, selectedRating: 4 } : prev,
-                          )
-                        }
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                          postSolve.selectedRating === 4
-                            ? 'border-sky-500 bg-sky-500/20 text-sky-200'
-                            : 'border-zinc-700 bg-zinc-900 text-sky-300 hover:border-sky-500'
-                        }`}
+                        onClick={handleShowSolution}
+                        disabled={Boolean(checkingAlternate) || Boolean(validAlternate)}
+                        className="flex items-center gap-1.5 rounded-md border border-[#1E2633] bg-[#0D1118] px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-[#151B26] disabled:opacity-40"
                       >
-                        Easy
+                        <kbd className="rounded border border-[#1E2633] bg-[#11161F] px-1 font-mono text-[10px] text-slate-400">
+                          Space
+                        </kbd>
+                        <Eye className="h-3.5 w-3.5" />
+                        Solution
                       </button>
                     </div>
-                  ) : (
-                    <span className="text-xs text-amber-300/80">
-                      Scheduled for review via FSRS
-                    </span>
                   )}
+                </div>
+              </div>
 
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void handleNextPuzzle()}
-                    className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+              {/* Right Column: Tactical Command & FSRS */}
+              <div className="space-y-4">
+                {checkingAlternate && (
+                  <div className="flex items-center gap-2.5 rounded-lg border border-sky-500/40 bg-[#11161F] p-3.5 text-xs font-medium text-sky-200">
+                    <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                    <span>Checking alternate with Stockfish...</span>
+                  </div>
+                )}
+
+                {validAlternate && (
+                  <div className="rounded-lg border border-teal-500/40 bg-[#11161F] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-display text-sm font-semibold text-teal-300">
+                          Valid alternate: {validAlternate.playedSan}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-300">
+                          {validAlternate.result.reason === 'forced-mate'
+                            ? 'Stockfish found a forced mate with this move.'
+                            : 'Stockfish confirms this move is within 50 cp of the book solution.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCountAlternateAsSolved}
+                        className="shrink-0 rounded-md bg-teal-400 px-3 py-1.5 text-xs font-semibold text-[#0A0D12] hover:bg-teal-300"
+                      >
+                        Count as Solved
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {wrongMoveSan && !postSolve && !checkingAlternate && !validAlternate && (
+                  <div className="rounded-lg border border-rose-500/40 bg-[#11161F] p-3.5 text-xs text-rose-200">
+                    <span className="font-mono font-semibold text-rose-300">{wrongMoveSan}</span> is
+                    not the best move (rated Again in FSRS). Try again or use Hint / Solution.
+                  </div>
+                )}
+
+                {/* Top Card: Tactical Command / Post-Solve */}
+                {postSolve ? (
+                  <div
+                    className={`rounded-lg border bg-[#11161F] p-4 ${
+                      postSolve.failed ? 'border-amber-500/40' : 'border-teal-500/40'
+                    }`}
                   >
-                    Next Puzzle
-                    <ArrowRight className="h-3.5 w-3.5" />
-                    <kbd className="ml-1 rounded bg-emerald-600/40 px-1 text-[10px]">Enter</kbd>
-                  </button>
-                </div>
+                    <div className="mb-3 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2
+                          className={`h-4 w-4 ${
+                            postSolve.failed ? 'text-amber-400' : 'text-teal-400'
+                          }`}
+                        />
+                        <span className="font-display text-sm font-bold text-slate-100">
+                          {postSolve.failed ? 'Puzzle Complete (Rated Again)' : 'Solved!'}
+                        </span>
+                        {!postSolve.failed && (
+                          <span className="rounded bg-teal-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-teal-300">
+                            {postSolve.selectedRating === 2
+                              ? 'Rated Hard'
+                              : postSolve.selectedRating === 4
+                                ? 'Rated Easy'
+                                : 'Rated Good'}
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono text-xs tabular-nums text-slate-400">
+                        {(postSolve.durationMs / 1000).toFixed(1)}s
+                      </span>
+                    </div>
+
+                    {postSolve.puzzle.explanation && (
+                      <p className="mb-4 text-xs leading-relaxed text-slate-300">
+                        {postSolve.puzzle.explanation}
+                      </p>
+                    )}
+
+                    <div className="mb-4">
+                      <div className="mb-1.5 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Solution Moves
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setInspectPly(0)}
+                          className={`rounded border px-2 py-1 text-xs font-medium ${
+                            inspectPly === 0
+                              ? 'border-teal-400 bg-teal-500/15 text-teal-300'
+                              : 'border-[#1E2633] bg-[#0D1118] text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          Start
+                        </button>
+                        {moveLabels.map((label, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setInspectPly(idx + 1)}
+                            className={`rounded border px-2 py-1 font-mono text-xs tabular-nums ${
+                              inspectPly === idx + 1
+                                ? 'border-teal-400 bg-teal-500/15 text-teal-300'
+                                : 'border-[#1E2633] bg-[#0D1118] text-slate-200 hover:border-slate-600'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                        {postSolve.alternateResult && (
+                          <button
+                            type="button"
+                            onClick={() => setInspectPly(-1)}
+                            className={`rounded border px-2 py-1 font-mono text-xs tabular-nums ${
+                              inspectPly === -1
+                                ? 'border-sky-500 bg-sky-500/15 text-sky-300'
+                                : 'border-[#1E2633] bg-[#0D1118] text-sky-300 hover:border-slate-600'
+                            }`}
+                          >
+                            Alt: {postSolve.alternateResult.playedSan}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1E2633] pt-3">
+                      {!postSolve.failed ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] text-slate-500">FSRS:</span>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() =>
+                              setPostSolve((prev) =>
+                                prev ? { ...prev, selectedRating: 2 } : prev,
+                              )
+                            }
+                            className={`rounded border px-2.5 py-1 text-xs font-medium ${
+                              postSolve.selectedRating === 2
+                                ? 'border-amber-500 bg-amber-500/20 text-amber-200'
+                                : 'border-[#1E2633] bg-[#0D1118] text-amber-300 hover:border-amber-500'
+                            }`}
+                          >
+                            Hard
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() =>
+                              setPostSolve((prev) =>
+                                prev ? { ...prev, selectedRating: 4 } : prev,
+                              )
+                            }
+                            className={`rounded border px-2.5 py-1 text-xs font-medium ${
+                              postSolve.selectedRating === 4
+                                ? 'border-sky-500 bg-sky-500/20 text-sky-200'
+                                : 'border-[#1E2633] bg-[#0D1118] text-sky-300 hover:border-sky-500'
+                            }`}
+                          >
+                            Easy
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-amber-300/80">
+                          Scheduled for review via FSRS
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleNextPuzzle()}
+                        className="flex items-center gap-1.5 rounded-md bg-teal-400 px-3.5 py-1.5 text-xs font-semibold text-[#0A0D12] hover:bg-teal-300 disabled:opacity-50"
+                      >
+                        Next Puzzle
+                        <ArrowRight className="h-3.5 w-3.5" />
+                        <kbd className="ml-0.5 rounded bg-[#0A0D12]/20 px-1 font-mono text-[10px]">
+                          Enter
+                        </kbd>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="font-display text-xs font-bold uppercase tracking-wider text-teal-400">
+                        {isOpponentAutoReply ? 'Opponent replying...' : 'Find the Best Move'}
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-slate-400">
+                        Move {currentUserMove} of {totalUserMoves}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-200">{activePuzzle.prompt}</p>
+
+                    {/* Sequential Move-Input Slots */}
+                    <div className="mt-4 space-y-1.5">
+                      {Array.from({ length: totalUserMoves }, (_, slotIdx) => {
+                        const ply = slotIdx * 2;
+                        const completed = ply < plyIndex;
+                        const isCurrent = ply === plyIndex;
+                        const label = completed ? moveLabels[ply] : null;
+
+                        return (
+                          <div
+                            key={slotIdx}
+                            className={`flex items-center justify-between rounded-md border px-3 py-2 font-mono text-xs tabular-nums ${
+                              completed
+                                ? 'border-teal-500/40 bg-teal-500/10 text-teal-300'
+                                : isCurrent
+                                  ? 'border-teal-400/70 bg-[#151B26] text-slate-100'
+                                  : 'border-[#1E2633] bg-[#0D1118] text-slate-500'
+                            }`}
+                          >
+                            <span className="text-[11px] uppercase tracking-wider">
+                              Move {slotIdx + 1}
+                            </span>
+                            {completed ? (
+                              <span className="flex items-center gap-1 font-semibold">
+                                <Check className="h-3.5 w-3.5 text-teal-400" />
+                                {label}
+                              </span>
+                            ) : isCurrent ? (
+                              <span className="text-[11px] text-teal-400">Your move…</span>
+                            ) : (
+                              <span>—</span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Bottom Card: FSRS Next Interval Preview */}
+                {fsrsPreview && (
+                  <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
+                    <div className="mb-2.5 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      FSRS Next Interval Preview
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
+                      <div className="rounded-md border border-rose-500/25 bg-[#0D1118] px-2.5 py-2 text-center">
+                        <div className="text-[10px] uppercase tracking-wider text-rose-400">
+                          Again
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-slate-100">
+                          {fsrsPreview.again}
+                        </div>
+                      </div>
+                      <div className="rounded-md border border-teal-500/30 bg-[#0D1118] px-2.5 py-2 text-center">
+                        <div className="text-[10px] uppercase tracking-wider text-teal-400">
+                          Good
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-slate-100">
+                          {fsrsPreview.good}
+                        </div>
+                      </div>
+                      <div className="rounded-md border border-sky-500/25 bg-[#0D1118] px-2.5 py-2 text-center">
+                        <div className="text-[10px] uppercase tracking-wider text-sky-400">
+                          Easy
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-slate-100">
+                          {fsrsPreview.easy}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                    {isOpponentAutoReply ? 'Opponent replying...' : 'Find the Best Move'}
-                  </span>
-                  <span className="font-mono text-xs text-zinc-500">
-                    Move {Math.floor(plyIndex / 2) + 1} of{' '}
-                    {Math.ceil(activePuzzle.solutionUcis.length / 2)}
-                  </span>
-                </div>
-                <p className="text-sm text-zinc-300">{activePuzzle.prompt}</p>
-              </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
