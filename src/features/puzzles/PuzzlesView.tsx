@@ -137,6 +137,8 @@ export function PuzzlesView() {
     () =>
       [...rawPacks].sort((a, b) => {
         if (a.source !== b.source) return a.source === 'bundled' ? -1 : 1;
+        if (a.id === 'starter-tactics' && b.id !== 'starter-tactics') return -1;
+        if (b.id === 'starter-tactics' && a.id !== 'starter-tactics') return 1;
         return a.createdAt.localeCompare(b.createdAt);
       }),
     [rawPacks],

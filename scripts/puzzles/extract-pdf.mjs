@@ -8,8 +8,8 @@ import { safeJsonParse, validatePack, validatePuzzleCandidate } from './validate
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const DEFAULT_DPI = 200;
 const MAX_RETRIES = 2;
-const MAX_PAGES = 500;
-const GEMINI_TIMEOUT_MS = 120_000;
+const MAX_PAGES = 2500;
+const GEMINI_TIMEOUT_MS = 240_000;
 
 function printUsage() {
   console.error(
@@ -540,9 +540,8 @@ async function main() {
               moves: nextMoves.length > 0 ? nextMoves : candidate.moves,
             };
           } catch (retryErr) {
-            lastReason = `${lastReason} (retry call failed: ${
-              retryErr instanceof Error ? retryErr.message : String(retryErr)
-            })`;
+            lastReason = `${lastReason} (retry call failed: ${retryErr instanceof Error ? retryErr.message : String(retryErr)
+              })`;
             break;
           }
         }

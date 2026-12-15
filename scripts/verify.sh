@@ -8,4 +8,8 @@ if [ -f scripts/puzzles/validate.mjs ] && [ -f public/puzzles/starter-tactics.js
   npm run validate-puzzles -- public/puzzles/starter-tactics.json
 fi
 
+if [ -f scripts/puzzles/validate.mjs ] && [ -f public/puzzles/5334.json ]; then
+  npm run validate-puzzles -- public/puzzles/5334.json
+fi
+
 echo "VERIFY_OK"

@@ -68,7 +68,9 @@ describe('puzzle DB helpers', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(new Response(SAMPLE_PACK_JSON, { status: 200 })),
+      vi.fn().mockImplementation(() =>
+        Promise.resolve(new Response(SAMPLE_PACK_JSON, { status: 200 })),
+      ),
     );
     vi.spyOn(db.puzzlePacks, 'get').mockResolvedValue(undefined);
     vi.spyOn(db.puzzlePacks, 'put').mockResolvedValue('starter-tactics');
@@ -83,6 +85,7 @@ describe('puzzle DB helpers', () => {
 
     await ensureStarterPuzzlesSeeded();
     expect(putMeta).toHaveBeenCalledWith({ key: 'starterPuzzlesSeeded', value: '1' });
+    expect(putMeta).toHaveBeenCalledWith({ key: 'polgar5334Seeded', value: '1' });
   });
 
   it('recordPuzzleOutcome updates puzzle status, creates puzzle card, logs review, and updates streak', async () => {

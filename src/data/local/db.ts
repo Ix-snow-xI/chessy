@@ -499,22 +499,27 @@ export async function importPuzzlePackJson(
 
 let starterPuzzlesSeedPromise: Promise<void> | null = null;
 
+async function seedBundledPuzzlePack(metaKey: string, url: string): Promise<void> {
+  const seededFlag = await db.meta.get(metaKey);
+  if (seededFlag?.value === '1') return;
+
+  const res = await fetch(url);
+  if (!res.ok) return;
+
+  const rawJson = await readResponseTextWithLimit(res, MAX_BACKUP_BYTES);
+  await importPuzzlePackJson(rawJson, 'bundled');
+  await setMeta(metaKey, '1');
+}
+
 export function ensureStarterPuzzlesSeeded(): Promise<void> {
   if (!starterPuzzlesSeedPromise) {
     starterPuzzlesSeedPromise = (async () => {
       try {
-        const seededFlag = await db.meta.get('starterPuzzlesSeeded');
-        if (seededFlag?.value === '1') return;
         if (typeof fetch !== 'function') return;
-
-        const res = await fetch('/puzzles/starter-tactics.json');
-        if (!res.ok) return;
-
-        const rawJson = await readResponseTextWithLimit(res, MAX_BACKUP_BYTES);
-        await importPuzzlePackJson(rawJson, 'bundled');
-        await setMeta('starterPuzzlesSeeded', '1');
+        await seedBundledPuzzlePack('starterPuzzlesSeeded', '/puzzles/starter-tactics.json');
+        await seedBundledPuzzlePack('polgar5334Seeded', '/puzzles/5334.json');
       } catch {
-        // Gracefully no-op offline or if starter puzzle pack is unavailable.
+        // Gracefully no-op offline or if bundled puzzle packs are unavailable.
       } finally {
         starterPuzzlesSeedPromise = null;
       }
