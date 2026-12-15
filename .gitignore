@@ -4,5 +4,3 @@ test-results/
 playwright-report/
 .DS_Store
 *.local
-puzzle_books/
-public/puzzles/
