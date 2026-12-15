@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 import {
+  buildDrillPlanForLine,
   getRepertoireStats,
   nodeCardKey,
   pickNextDrillLine,
+  pickNextDrillLineForVariation,
 } from '../../src/core/chess/drillPlanner';
 import { createNewCard, scheduleReview } from '../../src/core/scheduler/fsrs';
 import type { CardRecord } from '../../src/core/validation/schemas';
@@ -49,5 +51,55 @@ describe('drillPlanner', () => {
     expect(plan).not.toBeNull();
     expect(plan!.line.map((n) => n.san)).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5']);
     expect(plan!.firstDueIndex).toBe(6); // Ng5 is index 6
+  });
+
+  it('builds a drill plan for an explicit target line testing all user moves', () => {
+    const sidelineLeaf = nodes.find((n) => n.san === 'Ng5')!;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const line: typeof nodes = [];
+    let cur: (typeof nodes)[number] | undefined = sidelineLeaf;
+    while (cur) {
+      line.push(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    line.reverse();
+
+    const plan = buildDrillPlanForLine(line);
+    expect(plan).not.toBeNull();
+    expect(plan!.firstDueIndex).toBe(0);
+    expect(plan!.dueNodeIds.size).toBe(4);
+  });
+
+  it('scopes FSRS due drill to a selected variation and returns null when none are due', () => {
+    const now = new Date('2026-01-01T12:00:00.000Z');
+    const sidelineLeaf = nodes.find((n) => n.san === 'Ng5')!;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const line: typeof nodes = [];
+    let cur: (typeof nodes)[number] | undefined = sidelineLeaf;
+    while (cur) {
+      line.push(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    line.reverse();
+
+    const cards = new Map<string, CardRecord>();
+    for (const n of nodes) {
+      if (!n.isUserMove) continue;
+      let c = createNewCard('opening', n.parentPositionKey, n.uci, [n.uci], now);
+      if (n.san !== 'Ng5') {
+        c = scheduleReview(c, 3, now);
+      }
+      cards.set(nodeCardKey(n), c);
+    }
+
+    const duePlan = pickNextDrillLineForVariation(line, cards, now);
+    expect(duePlan).not.toBeNull();
+    expect(duePlan!.firstDueIndex).toBe(6);
+    expect(duePlan!.dueNodeIds.size).toBe(1);
+
+    // Mark Ng5 reviewed too -> no due cards left in this variation
+    const ng5Card = cards.get(nodeCardKey(sidelineLeaf))!;
+    cards.set(nodeCardKey(sidelineLeaf), scheduleReview(ng5Card, 3, now));
+    expect(pickNextDrillLineForVariation(line, cards, now)).toBeNull();
   });
 });

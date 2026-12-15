@@ -65,6 +65,7 @@ export const RepertoireNodeSchema = z.object({
   ply: z.number().int().positive().max(1000),
   isUserMove: z.boolean(),
   comment: z.string().max(MAX_COMMENT_LENGTH).optional(),
+  variationName: z.string().max(200).optional(),
   nags: z.array(z.number().int().positive().max(255)).max(16).optional(),
   arrows: z.array(ArrowSchema).max(64).optional(),
   highlights: z.array(HighlightSchema).max(64).optional(),

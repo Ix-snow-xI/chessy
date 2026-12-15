@@ -151,3 +151,50 @@ export function pickNextDrillLine(
 
   return { line, firstDueIndex, dueNodeIds };
 }
+
+/**
+ * Builds a drill plan targeting every user move along an explicit line,
+ * regardless of current FSRS due status ("Drill this line" / Free Run).
+ */
+export function buildDrillPlanForLine(line: RepertoireNode[]): DrillSessionPlan | null {
+  if (line.length === 0) return null;
+  const dueNodeIds = new Set<string>();
+  let firstDueIndex = -1;
+  line.forEach((n, idx) => {
+    if (n.isUserMove) {
+      dueNodeIds.add(n.id);
+      if (firstDueIndex === -1) firstDueIndex = idx;
+    }
+  });
+  if (firstDueIndex === -1) return null;
+  return { line, firstDueIndex, dueNodeIds };
+}
+
+/**
+ * Picks the next FSRS due drill plan restricted to a single variation line.
+ * Returns null if the variation currently has no due user moves.
+ */
+export function pickNextDrillLineForVariation(
+  line: RepertoireNode[],
+  cardsByKey: Map<string, CardRecord>,
+  now: Date = new Date(),
+  skipCardKeys: Set<string> = new Set(),
+): DrillSessionPlan | null {
+  if (line.length === 0) return null;
+  const dueNodeIds = new Set<string>();
+  let firstDueIndex = -1;
+
+  line.forEach((node, idx) => {
+    if (!node.isUserMove) return;
+    const key = nodeCardKey(node);
+    if (skipCardKeys.has(key)) return;
+    const card = cardsByKey.get(key);
+    if (!card || isCardDue(card, now)) {
+      dueNodeIds.add(node.id);
+      if (firstDueIndex === -1) firstDueIndex = idx;
+    }
+  });
+
+  if (firstDueIndex === -1) return null;
+  return { line, firstDueIndex, dueNodeIds };
+}

@@ -50,6 +50,7 @@ export function App() {
   const [section, setSection] = useState<Section>('openings');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('lesson');
+  const [drillLeafId, setDrillLeafId] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -904,10 +905,23 @@ export function App() {
                         repertoire={selectedRepertoire}
                         nodes={selectedNodes}
                         cardsByKey={cardsByKey}
-                        onSwitchToLesson={() => setMode('lesson')}
+                        targetLeafId={drillLeafId}
+                        onClearTargetLine={() => setDrillLeafId(null)}
+                        onSwitchToLesson={() => {
+                          setDrillLeafId(null);
+                          setMode('lesson');
+                        }}
                       />
                     ) : (
-                      <LessonView repertoire={selectedRepertoire} nodes={selectedNodes} />
+                      <LessonView
+                        repertoire={selectedRepertoire}
+                        nodes={selectedNodes}
+                        cardsByKey={cardsByKey}
+                        onDrillLine={(leafId) => {
+                          setDrillLeafId(leafId);
+                          setMode('drill');
+                        }}
+                      />
                     )}
                   </div>
                 </div>
