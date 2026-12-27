@@ -188,12 +188,99 @@ describe('puzzle DB helpers', () => {
     vi.spyOn(db.reviewLog, 'bulkPut').mockResolvedValue('x');
     const bulkPutPacks = vi.spyOn(db.puzzlePacks, 'bulkPut').mockResolvedValue('starter-tactics');
     const bulkPutPuzzles = vi.spyOn(db.puzzles, 'bulkPut').mockResolvedValue('starter-tactics-p1');
+    const bulkDeleteMeta = vi.spyOn(db.meta, 'bulkDelete').mockResolvedValue();
+    const bulkPutMeta = vi.spyOn(db.meta, 'bulkPut').mockResolvedValue('streak');
 
     await importBackupJson(json);
     expect(clearPacks).toHaveBeenCalledTimes(1);
     expect(clearPuzzles).toHaveBeenCalledTimes(1);
     expect(bulkPutPacks).toHaveBeenCalledWith([pack]);
     expect(bulkPutPuzzles).toHaveBeenCalledWith([puzzle]);
+    expect(bulkDeleteMeta).toHaveBeenCalledWith(['lastStudyDate']);
+    expect(bulkPutMeta).toHaveBeenCalledWith([
+      { key: 'seeded', value: 'true' },
+      { key: 'streak', value: '0' },
+    ]);
+  });
+
+  it('importBackupJson recomputes streak and re-seeds bundled puzzles for v1 backups', async () => {
+    vi.spyOn(db, 'transaction').mockImplementation((async (...args: unknown[]) => {
+      const fn = args[args.length - 1] as () => Promise<unknown>;
+      return fn();
+    }) as never);
+    vi.spyOn(db.repertoires, 'clear').mockResolvedValue();
+    vi.spyOn(db.nodes, 'clear').mockResolvedValue();
+    vi.spyOn(db.cards, 'clear').mockResolvedValue();
+    vi.spyOn(db.reviewLog, 'clear').mockResolvedValue();
+    vi.spyOn(db.puzzlePacks, 'clear').mockResolvedValue();
+    vi.spyOn(db.puzzles, 'clear').mockResolvedValue();
+    vi.spyOn(db.repertoires, 'bulkPut').mockResolvedValue('x');
+    vi.spyOn(db.nodes, 'bulkPut').mockResolvedValue('x');
+    vi.spyOn(db.cards, 'bulkPut').mockResolvedValue('x');
+    vi.spyOn(db.reviewLog, 'bulkPut').mockResolvedValue('x');
+    vi.spyOn(db.puzzlePacks, 'bulkPut').mockResolvedValue('x');
+    vi.spyOn(db.puzzles, 'bulkPut').mockResolvedValue('x');
+    const bulkDeleteMeta = vi.spyOn(db.meta, 'bulkDelete').mockResolvedValue();
+    const bulkPutMeta = vi.spyOn(db.meta, 'bulkPut').mockResolvedValue('lastStudyDate');
+    vi.spyOn(db.meta, 'get').mockResolvedValue(undefined);
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const v1Backup = JSON.stringify({
+      version: 1,
+      exportedAt: '2026-04-15T12:00:00.000Z',
+      repertoires: [],
+      nodes: [],
+      cards: [],
+      reviewLog: [
+        {
+          id: 'r1',
+          cardKey: 'k1',
+          cardKind: 'opening',
+          rating: 3,
+          reviewedAt: '2026-04-10T10:00:00.000Z',
+          durationMs: 1000,
+        },
+        {
+          id: 'r2',
+          cardKey: 'k1',
+          cardKind: 'opening',
+          rating: 3,
+          reviewedAt: '2026-04-14T10:00:00.000Z',
+          durationMs: 1000,
+        },
+        {
+          id: 'r3',
+          cardKey: 'k1',
+          cardKind: 'opening',
+          rating: 3,
+          reviewedAt: '2026-04-15T08:00:00.000Z',
+          durationMs: 1000,
+        },
+        {
+          id: 'r4',
+          cardKey: 'k1',
+          cardKind: 'opening',
+          rating: 3,
+          reviewedAt: '2026-04-15T20:00:00.000Z',
+          durationMs: 1000,
+        },
+      ],
+    });
+
+    await importBackupJson(v1Backup);
+    await Promise.resolve();
+
+    expect(bulkDeleteMeta).toHaveBeenCalledWith([
+      'starterPuzzlesSeeded_v2',
+      'polgar5334Seeded_v2',
+    ]);
+    expect(bulkPutMeta).toHaveBeenCalledWith([
+      { key: 'seeded', value: 'true' },
+      { key: 'streak', value: '2' },
+      { key: 'lastStudyDate', value: '2026-04-15' },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith('/puzzles/starter-tactics.json');
   });
 
   it('updateNodeContent enforces RepertoireNodeSchema comment and annotation limits', async () => {

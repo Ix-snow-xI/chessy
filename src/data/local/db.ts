@@ -522,6 +522,11 @@ export async function importPuzzlePackJson(
   };
 }
 
+const BUNDLED_PUZZLE_PACKS = [
+  { metaKey: 'starterPuzzlesSeeded_v2', url: '/puzzles/starter-tactics.json' },
+  { metaKey: 'polgar5334Seeded_v2', url: '/puzzles/5334.json' },
+] as const;
+
 let starterPuzzlesSeedPromise: Promise<void> | null = null;
 
 async function seedBundledPuzzlePack(metaKey: string, url: string): Promise<void> {
@@ -541,8 +546,9 @@ export function ensureStarterPuzzlesSeeded(): Promise<void> {
     starterPuzzlesSeedPromise = (async () => {
       try {
         if (typeof fetch !== 'function') return;
-        await seedBundledPuzzlePack('starterPuzzlesSeeded_v2', '/puzzles/starter-tactics.json');
-        await seedBundledPuzzlePack('polgar5334Seeded_v2', '/puzzles/5334.json');
+        for (const pack of BUNDLED_PUZZLE_PACKS) {
+          await seedBundledPuzzlePack(pack.metaKey, pack.url);
+        }
       } catch {
         // Gracefully no-op offline or if bundled puzzle packs are unavailable.
       } finally {
@@ -627,14 +633,59 @@ export async function exportBackupJson(): Promise<string> {
   return JSON.stringify(payload);
 }
 
+function computeStreakFromReviewLog(
+  reviewLog: ReadonlyArray<Pick<ReviewEvent, 'reviewedAt'>>,
+): { streak: number; lastStudyDate: string | null } {
+  const dateKeys = new Set<string>();
+  for (const entry of reviewLog) {
+    const d = new Date(entry.reviewedAt);
+    if (!Number.isNaN(d.getTime())) {
+      dateKeys.add(todayDateKey(d));
+    }
+  }
+  if (dateKeys.size === 0) {
+    return { streak: 0, lastStudyDate: null };
+  }
+  const sortedDesc = Array.from(dateKeys).sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+  const lastStudyDate = sortedDesc[0];
+  let streak = 1;
+  const cursor = new Date(`${lastStudyDate}T00:00:00.000Z`);
+  for (let i = 1; i < sortedDesc.length; i++) {
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+    if (sortedDesc[i] === todayDateKey(cursor)) {
+      streak += 1;
+    } else {
+      break;
+    }
+  }
+  return { streak, lastStudyDate };
+}
+
 export async function importBackupJson(rawJson: string): Promise<void> {
   if (new TextEncoder().encode(rawJson).byteLength > MAX_BACKUP_BYTES) {
     throw new Error(`Backup file exceeds maximum allowed size (${MAX_BACKUP_BYTES / (1024 * 1024)} MB).`);
   }
   const parsed = BackupPayloadSchema.parse(safeJsonParse(rawJson));
+  const { streak, lastStudyDate } = computeStreakFromReviewLog(parsed.reviewLog);
+  const metaUpdates: MetaEntry[] = [
+    { key: 'seeded', value: 'true' },
+    { key: 'streak', value: String(streak) },
+  ];
+  const metaDeletes: string[] = [];
+  if (lastStudyDate) {
+    metaUpdates.push({ key: 'lastStudyDate', value: lastStudyDate });
+  } else {
+    metaDeletes.push('lastStudyDate');
+  }
+  if (parsed.puzzlePacks.length === 0) {
+    for (const pack of BUNDLED_PUZZLE_PACKS) {
+      metaDeletes.push(pack.metaKey);
+    }
+  }
+
   await db.transaction(
     'rw',
-    [db.repertoires, db.nodes, db.cards, db.reviewLog, db.puzzlePacks, db.puzzles],
+    [db.repertoires, db.nodes, db.cards, db.reviewLog, db.meta, db.puzzlePacks, db.puzzles],
     async () => {
       await db.repertoires.clear();
       await db.nodes.clear();
@@ -648,6 +699,14 @@ export async function importBackupJson(rawJson: string): Promise<void> {
       await db.reviewLog.bulkPut(parsed.reviewLog);
       await db.puzzlePacks.bulkPut(parsed.puzzlePacks);
       await db.puzzles.bulkPut(parsed.puzzles);
+      if (metaDeletes.length > 0) {
+        await db.meta.bulkDelete(metaDeletes);
+      }
+      await db.meta.bulkPut(metaUpdates);
     },
   );
+
+  if (parsed.puzzlePacks.length === 0) {
+    void ensureStarterPuzzlesSeeded();
+  }
 }
