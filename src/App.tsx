@@ -51,6 +51,10 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('lesson');
   const [drillLeafId, setDrillLeafId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDrillLeafId(null);
+  }, [selectedId]);
   const [showImport, setShowImport] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);

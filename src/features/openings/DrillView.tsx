@@ -144,11 +144,25 @@ export function DrillView({
   );
 
   useEffect(() => {
+    const hasTarget = Boolean(
+      targetLeafId && variations.some((v) => v.id === targetLeafId),
+    );
     setCompletedCount(0);
-    setSelectedVariationId(targetLeafId ?? null);
-    setIsFreeRun(Boolean(targetLeafId));
+    setSelectedVariationId(hasTarget ? (targetLeafId ?? null) : null);
+    setIsFreeRun(hasTarget);
     setFreeRunCompleted(false);
   }, [repertoire.id, targetLeafId]);
+
+  useEffect(() => {
+    if (
+      (selectedVariationId && !variations.some((v) => v.id === selectedVariationId)) ||
+      (isFreeRun && !selectedVariationId)
+    ) {
+      setSelectedVariationId(null);
+      setIsFreeRun(false);
+      setFreeRunCompleted(false);
+    }
+  }, [selectedVariationId, isFreeRun, variations]);
 
   const handleVariationChange = (nextId: string) => {
     const nextVal = nextId || null;
