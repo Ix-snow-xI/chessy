@@ -32,7 +32,7 @@ import {
   type RepertoireVariation,
 } from '../../core/chess/variations';
 import { updateNodeContent } from '../../data/local/db';
-import { playSound } from '../../core/sound';
+import { playSound } from '../../lib/sound';
 import { ChessBoard } from '../../components/ChessBoard';
 
 interface LessonViewProps {

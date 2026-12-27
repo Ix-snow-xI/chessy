@@ -27,7 +27,7 @@ import { RepertoireQueue } from '../../components/RepertoireQueue';
 import { TelemetryHeader } from '../../components/TelemetryHeader';
 import type { getRepertoireStats } from '../../core/chess/drillPlanner';
 import { applyUciMove, positionKey } from '../../core/chess/positionKey';
-import { StockfishWorkerEngine } from '../../core/engine/stockfishWorker';
+import { StockfishWorkerEngine } from '../../lib/stockfishWorker';
 import { makePuzzleCardKey, selectDuePuzzles } from '../../core/puzzles/puzzlePack';
 import {
   checkAlternateMoveWithEngine,
@@ -35,7 +35,7 @@ import {
   type EngineAlternateResult,
 } from '../../core/puzzles/puzzleSession';
 import { createNewCard, previewFsrsIntervals } from '../../core/scheduler/fsrs';
-import { playSound } from '../../core/sound';
+import { playSound } from '../../lib/sound';
 import { MAX_PUZZLE_PACK_BYTES } from '../../core/validation/security';
 import type {
   Arrow,

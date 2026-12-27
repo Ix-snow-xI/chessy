@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ScanCancelledError,
-  StockfishWorkerEngine,
   scanGameForBlunders,
   type EngineEvaluator,
 } from '../../src/core/engine/stockfishWorker';
+import { StockfishWorkerEngine } from '../../src/lib/stockfishWorker';
 
 class FakeWorker {
   posted: string[] = [];

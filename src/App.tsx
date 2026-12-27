@@ -29,7 +29,7 @@ import {
 import { getRepertoireStats } from './core/chess/drillPlanner';
 import { makePuzzleCardKey } from './core/puzzles/puzzlePack';
 import { isCardDue } from './core/scheduler/fsrs';
-import { isSoundMuted, setSoundMuted } from './core/sound';
+import { isSoundMuted, setSoundMuted } from './lib/sound';
 import { MAX_BACKUP_BYTES } from './core/validation/security';
 import type { CardRecord, PuzzleRecord, RepertoireNode } from './core/validation/schemas';
 import { DrillView } from './features/openings/DrillView';

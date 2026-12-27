@@ -11,9 +11,6 @@ import {
   validateUsername,
 } from '../validation/security';
 
-export const DEFAULT_CHESSCOM_USER = '';
-export const DEFAULT_LICHESS_USER = '';
-
 export interface ImportedGame {
   id: string;
   source: 'chess.com' | 'lichess' | 'pgn';

@@ -32,14 +32,14 @@ import { findFirstBookDeviation } from '../../core/games/bookDeviation';
 import {
   ScanCancelledError,
   scanGameForBlunders,
-  StockfishWorkerEngine,
 } from '../../core/engine/stockfishWorker';
+import { StockfishWorkerEngine } from '../../lib/stockfishWorker';
 import {
   deleteCard,
   recordCardReview,
   upsertMistakeCards,
 } from '../../data/local/db';
-import { playSound } from '../../core/sound';
+import { playSound } from '../../lib/sound';
 import { ChessBoard } from '../../components/ChessBoard';
 import { TelemetryHeader } from '../../components/TelemetryHeader';
 

@@ -28,7 +28,7 @@ import {
 } from '../../core/chess/drillPlanner';
 import { extractVariations } from '../../core/chess/variations';
 import { getMeta, recordCardReview, setMeta } from '../../data/local/db';
-import { playSound } from '../../core/sound';
+import { playSound } from '../../lib/sound';
 import { ChessBoard } from '../../components/ChessBoard';
 
 interface DrillViewProps {

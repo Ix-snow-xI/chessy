@@ -4,9 +4,9 @@
 @import "chessground/assets/chessground.cburnett.css";
 
 @theme {
-  --font-display: "Space Grotesk", Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 /* Tactical Cockpit dark precision workstation */

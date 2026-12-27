@@ -8,7 +8,6 @@ import {
 import type {
   CardKind,
   CardRecord,
-  ReviewEvent,
   ReviewRating,
 } from '../validation/schemas';
 import { makeCardKey } from '../chess/positionKey';
@@ -100,32 +99,6 @@ export function scheduleReview(
     },
     result.card,
   );
-}
-
-/**
- * Deterministically rebuilds a CardRecord by replaying its append-only ReviewEvents
- * in chronological order. Guarantees conflict-free sync across devices.
- */
-export function replayReviewLog(
-  base: Pick<CardRecord, 'cardKind' | 'positionKey' | 'expectedUci' | 'acceptedUcis'>,
-  events: ReviewEvent[],
-): CardRecord {
-  const sorted = [...events].sort(
-    (a, b) => new Date(a.reviewedAt).getTime() - new Date(b.reviewedAt).getTime(),
-  );
-  const initialNow = sorted.length > 0 ? new Date(sorted[0].reviewedAt) : new Date();
-  let card = createNewCard(
-    base.cardKind,
-    base.positionKey,
-    base.expectedUci,
-    base.acceptedUcis,
-    initialNow,
-  );
-
-  for (const ev of sorted) {
-    card = scheduleReview(card, ev.rating, new Date(ev.reviewedAt));
-  }
-  return card;
 }
 
 const LEARN_AHEAD_MS = 2 * 60 * 1000; // keeps 'Again' (1m) in active queue without pulling in 'Good' (10m)
