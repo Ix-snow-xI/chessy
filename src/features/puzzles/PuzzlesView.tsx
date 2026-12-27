@@ -343,15 +343,15 @@ export function PuzzlesView({
 
   useEffect(() => {
     if (postSolve && activePuzzleId === postSolve.puzzle.id) return;
+    // Keep activePuzzleId pinned across live-query updates while still in packPuzzles (e.g. Unsolved/Due failure).
+    if (activePuzzleId && packPuzzles.some((p) => p.id === activePuzzleId)) return;
     if (filteredPuzzles.length === 0) {
       if (activePuzzleId !== null) setActivePuzzleId(null);
       return;
     }
-    if (!activePuzzleId || !filteredPuzzles.some((p) => p.id === activePuzzleId)) {
-      resetAttemptState();
-      setActivePuzzleId(filteredPuzzles[0].id);
-    }
-  }, [filteredPuzzles, activePuzzleId, postSolve, resetAttemptState]);
+    resetAttemptState();
+    setActivePuzzleId(filteredPuzzles[0].id);
+  }, [filteredPuzzles, packPuzzles, activePuzzleId, postSolve, resetAttemptState]);
 
   const activePuzzle = useMemo(() => {
     if (postSolve) return postSolve.puzzle;
@@ -584,11 +584,18 @@ export function PuzzlesView({
     try {
       await flushPendingCleanSolve();
       const currentId = activePuzzle?.id ?? activePuzzleId;
+      const currentNumber = activePuzzle?.number;
       const idx = filteredPuzzles.findIndex((p) => p.id === currentId);
       const next =
-        idx >= 0 && idx + 1 < filteredPuzzles.length
-          ? filteredPuzzles[idx + 1]
-          : filteredPuzzles.find((p) => p.id !== currentId) ?? filteredPuzzles[0] ?? null;
+        idx >= 0
+          ? idx + 1 < filteredPuzzles.length
+            ? filteredPuzzles[idx + 1]
+            : filteredPuzzles[0] ?? null
+          : (currentNumber !== undefined
+              ? filteredPuzzles.find((p) => p.number > currentNumber)
+              : undefined) ??
+            filteredPuzzles[0] ??
+            null;
 
       resetAttemptState();
       setActivePuzzleId(next?.id ?? null);
