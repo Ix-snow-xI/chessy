@@ -1,12 +1,14 @@
 import type { CatalogOpening } from './types';
-import { WHITE_OPENINGS } from './whiteOpenings';
-import { BLACK_OPENINGS } from './blackOpenings';
+import { WHITE_E4_OPENINGS } from './whiteE4';
+import { WHITE_D4_FLANK_OPENINGS } from './whiteD4Flank';
+import { BLACK_E4_OPENINGS } from './blackE4';
+import { BLACK_D4_FLANK_OPENINGS } from './blackD4Flank';
 
 export type { CatalogOpening, OpeningCategory, OpeningTag } from './types';
 export { OPENING_TAGS } from './types';
-export { WHITE_OPENINGS } from './whiteOpenings';
-export { BLACK_OPENINGS } from './blackOpenings';
 
+export const WHITE_OPENINGS: CatalogOpening[] = [...WHITE_E4_OPENINGS, ...WHITE_D4_FLANK_OPENINGS];
+export const BLACK_OPENINGS: CatalogOpening[] = [...BLACK_E4_OPENINGS, ...BLACK_D4_FLANK_OPENINGS];
 export const OPENING_CATALOG: CatalogOpening[] = [...WHITE_OPENINGS, ...BLACK_OPENINGS];
 
 export const DEFAULT_STARTER_IDS = [

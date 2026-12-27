@@ -4,6 +4,7 @@ import type { BoardColor } from '../../core/validation/schemas';
 import { MAX_PGN_BYTES } from '../../core/validation/security';
 import { fetchLichessStudyPgn } from '../../core/games/gameFetcher';
 import {
+  deleteRepertoire,
   importRepertoireFromPgn,
   resolveRepertoireConflictsInDb,
   type ImportRepertoireOutput,
@@ -121,6 +122,23 @@ export function ImportPgnModal({ onClose, onImported }: ImportPgnModalProps) {
     }
   };
 
+  const handleClose = async () => {
+    if (resolving) return;
+    if (conflictResult) {
+      setResolving(true);
+      setError(null);
+      try {
+        await deleteRepertoire(conflictResult.repertoire.id);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to discard imported opening.');
+        setResolving(false);
+        return;
+      }
+      setResolving(false);
+    }
+    onClose();
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
@@ -133,9 +151,10 @@ export function ImportPgnModal({ onClose, onImported }: ImportPgnModalProps) {
           <h2 className="text-lg font-semibold text-zinc-100">Import Opening PGN</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => void handleClose()}
+            disabled={resolving}
             aria-label="Close import modal"
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -228,6 +247,14 @@ export function ImportPgnModal({ onClose, onImported }: ImportPgnModalProps) {
             )}
 
             <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => void handleClose()}
+                disabled={resolving}
+                className="rounded-lg border border-zinc-700 px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+              >
+                Cancel
+              </button>
               {conflictResult.conflicts.length > 0 ? (
                 <>
                   <button

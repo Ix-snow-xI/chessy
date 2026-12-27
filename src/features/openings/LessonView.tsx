@@ -247,13 +247,17 @@ export function LessonView({
         explanation: draftExplanation.trim() || 'Review this position carefully.',
       };
     }
-    await updateNodeContent(currentNode.id, {
-      comment: draftComment,
-      arrows: draftArrows,
-      highlights: draftHighlights,
-      exercise,
-    });
-    setEditing(false);
+    try {
+      await updateNodeContent(currentNode.id, {
+        comment: draftComment,
+        arrows: draftArrows,
+        highlights: draftHighlights,
+        exercise,
+      });
+      setEditing(false);
+    } catch (err) {
+      setEditorError(err instanceof Error ? err.message : 'Failed to save changes.');
+    }
   };
 
   const getPreferredNextChild = () => {

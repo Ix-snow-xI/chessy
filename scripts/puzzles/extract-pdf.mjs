@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { safeJsonParse, validatePack, validatePuzzleCandidate } from './validate.mjs';
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const ANSWER_BATCH_PAGES = 3;
 const DEFAULT_DPI = 200;
 const MAX_RETRIES = 2;
 const MAX_PAGES = 2500;
@@ -174,7 +175,7 @@ function renderPagesToPng(pdfPath, pages, outDir, prefix, dpi) {
   return rendered;
 }
 
-function extractAnswerText(pdfPath, pages) {
+function extractAnswerChunks(pdfPath, pages) {
   const chunks = [];
   for (const page of pages) {
     const text = runPoppler('pdftotext', ['-f', String(page), '-l', String(page), pdfPath, '-']).trim();
@@ -182,7 +183,7 @@ function extractAnswerText(pdfPath, pages) {
       chunks.push(`=== Page ${page} ===\n${text}`);
     }
   }
-  return chunks.join('\n\n');
+  return chunks;
 }
 
 function imagePart(filePath) {
@@ -221,6 +222,9 @@ async function callGeminiStructured({ apiKey, model, parts, responseSchema, syst
 
   const envelope = safeJsonParse(rawBody);
   const candidate = envelope?.candidates?.[0];
+  if (candidate?.finishReason === 'MAX_TOKENS') {
+    throw new Error('Gemini output truncated (MAX_TOKENS). Reduce batch size or page count.');
+  }
   const jsonText = candidate?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
   if (!jsonText.trim()) {
     const reason = candidate?.finishReason ?? 'EMPTY_RESPONSE';
@@ -283,7 +287,8 @@ const RETRY_PUZZLE_SCHEMA = {
 async function parseAnswers({ apiKey, model, pdfPath, answerPages, tmpDir, dpi }) {
   const systemInstruction =
     'Extract chess puzzle solutions accurately. For each puzzle number, return standard SAN moves in order (no move numbers like "1." or "..."). Preserve castling (O-O, O-O-O), captures (x), checks (+), and promotions (=Q).';
-  const selectableText = extractAnswerText(pdfPath, answerPages);
+  const textChunks = extractAnswerChunks(pdfPath, answerPages);
+  const totalTextLen = textChunks.reduce((sum, chunk) => sum + chunk.length, 0);
   const byNumber = new Map();
 
   const recordEntries = (entries) => {
@@ -307,19 +312,22 @@ async function parseAnswers({ apiKey, model, pdfPath, answerPages, tmpDir, dpi }
     }
   };
 
-  if (selectableText.length >= 20) {
-    const result = await callGeminiStructured({
-      apiKey,
-      model,
-      systemInstruction,
-      responseSchema: ANSWERS_SCHEMA,
-      parts: [
-        {
-          text: `Parse all puzzle answers from the following chess book answer-key text:\n\n${selectableText}`,
-        },
-      ],
-    });
-    recordEntries(result.answers);
+  if (totalTextLen >= 20) {
+    for (let i = 0; i < textChunks.length; i += ANSWER_BATCH_PAGES) {
+      const batchText = textChunks.slice(i, i + ANSWER_BATCH_PAGES).join('\n\n');
+      const result = await callGeminiStructured({
+        apiKey,
+        model,
+        systemInstruction,
+        responseSchema: ANSWERS_SCHEMA,
+        parts: [
+          {
+            text: `Parse all puzzle answers from the following chess book answer-key text:\n\n${batchText}`,
+          },
+        ],
+      });
+      recordEntries(result.answers);
+    }
     return byNumber;
   }
 

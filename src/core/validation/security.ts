@@ -18,7 +18,7 @@ const USERNAME_RE = /^[A-Za-z0-9_-]{1,50}$/;
 const LICHESS_GAME_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const SAFE_UCI_FEN_RE =
-  /^[pnbrqkPNBRQK1-8/]{15,71} [wb] (?:-|K?Q?k?q?) (?:-|[a-h][36]) \d{1,4} \d{1,4}$/;
+  /^[pnbrqkPNBRQK1-8/]{15,71} [wb] (?:-|(?! )K?Q?k?q?) (?:-|[a-h][36]) \d{1,4} \d{1,4}$/;
 
 export function isAllowedGameUrl(raw: string): boolean {
   if (!raw || raw.length > 500) return false;

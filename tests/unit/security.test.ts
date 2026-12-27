@@ -74,6 +74,9 @@ describe('security validators', () => {
     expect(assertSafeUciFen(startFen)).toBe(startFen);
     expect(() => assertSafeUciFen(`${startFen}\nquit`)).toThrow(/Invalid or unsafe FEN/);
     expect(() => assertSafeUciFen(`${startFen}\rsetoption name Hash value 9999`)).toThrow();
+    expect(() => assertSafeUciFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w  - 0 1')).toThrow(
+      /Invalid or unsafe FEN/,
+    );
     expect(() => assertSafeUciFen('not-a-fen')).toThrow();
   });
 });
