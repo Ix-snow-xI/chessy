@@ -74,6 +74,7 @@ export function App() {
   const [banner, setBanner] = useState<string | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const pendingSelectIdRef = useRef<string | null>(null);
+  const beforeBackupFlushRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     void ensureSeeded().finally(() => setSeeded(true));
@@ -309,6 +310,7 @@ export function App() {
   };
 
   const handleExportBackup = async () => {
+    await beforeBackupFlushRef.current?.();
     const json = await exportBackupJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -698,6 +700,7 @@ export function App() {
             onToggleMute={toggleMute}
             onOpenShortcuts={() => setShowShortcuts(true)}
             isOnline={isOnline}
+            beforeBackupFlushRef={beforeBackupFlushRef}
           />
         ) : section === 'mistakes' ? (
           <MistakesView
@@ -915,6 +918,7 @@ export function App() {
                           setDrillLeafId(null);
                           setMode('lesson');
                         }}
+                        beforeBackupFlushRef={beforeBackupFlushRef}
                       />
                     ) : (
                       <LessonView

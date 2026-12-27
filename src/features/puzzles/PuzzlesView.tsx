@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type MutableRefObject,
 } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chess.js';
@@ -155,6 +156,7 @@ export interface PuzzlesViewProps {
   onToggleMute?: () => void;
   onOpenShortcuts?: () => void;
   isOnline?: boolean;
+  beforeBackupFlushRef?: MutableRefObject<(() => Promise<void>) | null>;
 }
 
 export function PuzzlesView({
@@ -170,6 +172,7 @@ export function PuzzlesView({
   onToggleMute,
   onOpenShortcuts,
   isOnline = true,
+  beforeBackupFlushRef,
 }: PuzzlesViewProps) {
   const rawPacks = useLiveQuery(() => db.puzzlePacks.toArray(), [], []);
   const packs = useMemo(
@@ -216,22 +219,7 @@ export function PuzzlesView({
   const failureRecordedRef = useRef(false);
   const postSolveRef = useRef<PostSolveState | null>(null);
   postSolveRef.current = postSolve;
-
-  useEffect(() => {
-    return () => {
-      attemptGenRef.current += 1;
-      engineRef.current?.terminate();
-      engineRef.current = null;
-      const pending = postSolveRef.current;
-      if (pending && !pending.committed && !pending.failed) {
-        void recordPuzzleOutcome(pending.puzzle, {
-          solvedCleanly: true,
-          rating: pending.selectedRating,
-          durationMs: pending.durationMs,
-        });
-      }
-    };
-  }, []);
+  const flushPromiseRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     if (pendingPackIdRef.current) {
@@ -318,14 +306,55 @@ export function PuzzlesView({
 
   const flushPendingCleanSolve = useCallback(async () => {
     const pending = postSolveRef.current;
-    if (!pending || pending.committed || pending.failed) return;
+    if (!pending || pending.committed || pending.failed) {
+      if (flushPromiseRef.current) await flushPromiseRef.current;
+      return;
+    }
     postSolveRef.current = { ...pending, committed: true };
-    await recordPuzzleOutcome(pending.puzzle, {
+    setPostSolve((prev) =>
+      prev && prev.puzzle.id === pending.puzzle.id && !prev.committed
+        ? { ...prev, committed: true }
+        : prev,
+    );
+    const p: Promise<void> = recordPuzzleOutcome(pending.puzzle, {
       solvedCleanly: true,
       rating: pending.selectedRating,
       durationMs: pending.durationMs,
-    });
+    })
+      .then(() => undefined)
+      .finally(() => {
+        if (flushPromiseRef.current === p) flushPromiseRef.current = null;
+      });
+    flushPromiseRef.current = p;
+    await p;
   }, []);
+
+  useEffect(() => {
+    const onPageHide = () => {
+      void flushPendingCleanSolve();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => window.removeEventListener('pagehide', onPageHide);
+  }, [flushPendingCleanSolve]);
+
+  useEffect(() => {
+    if (!beforeBackupFlushRef) return;
+    beforeBackupFlushRef.current = flushPendingCleanSolve;
+    return () => {
+      if (beforeBackupFlushRef.current === flushPendingCleanSolve) {
+        beforeBackupFlushRef.current = null;
+      }
+    };
+  }, [beforeBackupFlushRef, flushPendingCleanSolve]);
+
+  useEffect(() => {
+    return () => {
+      attemptGenRef.current += 1;
+      engineRef.current?.terminate();
+      engineRef.current = null;
+      void flushPendingCleanSolve();
+    };
+  }, [flushPendingCleanSolve]);
 
   const resetAttemptState = useCallback(() => {
     attemptGenRef.current += 1;
@@ -618,9 +647,20 @@ export function PuzzlesView({
         return;
       }
       if (postSolve) {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' || e.code === 'Space' || e.key === ' ') {
           e.preventDefault();
           void handleNextPuzzle();
+        } else if (!postSolve.failed && !postSolve.committed) {
+          const ratingMap: Record<string, ReviewRating> = { '2': 2, '3': 3, '4': 4 };
+          const nextRating = ratingMap[e.key];
+          if (nextRating) {
+            e.preventDefault();
+            setPostSolve((prev) =>
+              prev && !prev.failed && !prev.committed
+                ? { ...prev, selectedRating: nextRating }
+                : prev,
+            );
+          }
         }
         return;
       }
@@ -1398,38 +1438,46 @@ export function PuzzlesView({
                       {!postSolve.failed ? (
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono text-[11px] text-slate-500">FSRS:</span>
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() =>
-                              setPostSolve((prev) =>
-                                prev ? { ...prev, selectedRating: 2 } : prev,
-                              )
-                            }
-                            className={`rounded border px-2.5 py-1 text-xs font-medium ${
-                              postSolve.selectedRating === 2
-                                ? 'border-amber-500 bg-amber-500/20 text-amber-200'
-                                : 'border-[#1E2633] bg-[#0D1118] text-amber-300 hover:border-amber-500'
-                            }`}
-                          >
-                            Hard
-                          </button>
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() =>
-                              setPostSolve((prev) =>
-                                prev ? { ...prev, selectedRating: 4 } : prev,
-                              )
-                            }
-                            className={`rounded border px-2.5 py-1 text-xs font-medium ${
-                              postSolve.selectedRating === 4
-                                ? 'border-sky-500 bg-sky-500/20 text-sky-200'
-                                : 'border-[#1E2633] bg-[#0D1118] text-sky-300 hover:border-sky-500'
-                            }`}
-                          >
-                            Easy
-                          </button>
+                          {(
+                            [
+                              {
+                                rating: 2,
+                                label: 'Hard',
+                                activeClass: 'border-amber-500 bg-amber-500/20 text-amber-200',
+                                idleClass:
+                                  'border-[#1E2633] bg-[#0D1118] text-amber-300 hover:border-amber-500',
+                              },
+                              {
+                                rating: 4,
+                                label: 'Easy',
+                                activeClass: 'border-sky-500 bg-sky-500/20 text-sky-200',
+                                idleClass:
+                                  'border-[#1E2633] bg-[#0D1118] text-sky-300 hover:border-sky-500',
+                              },
+                            ] as const
+                          ).map(({ rating, label, activeClass, idleClass }) => (
+                            <button
+                              key={rating}
+                              type="button"
+                              disabled={submitting || postSolve.committed}
+                              onClick={() =>
+                                setPostSolve((prev) =>
+                                  prev && !prev.committed
+                                    ? {
+                                        ...prev,
+                                        selectedRating:
+                                          prev.selectedRating === rating ? 3 : rating,
+                                      }
+                                    : prev,
+                                )
+                              }
+                              className={`rounded border px-2.5 py-1 text-xs font-medium disabled:opacity-50 ${
+                                postSolve.selectedRating === rating ? activeClass : idleClass
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          ))}
                         </div>
                       ) : (
                         <span className="text-xs text-amber-300/80">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
   CheckCircle2,
   Lightbulb,
@@ -38,6 +38,7 @@ interface DrillViewProps {
   targetLeafId?: string | null;
   onClearTargetLine?: () => void;
   onSwitchToLesson: () => void;
+  beforeBackupFlushRef?: MutableRefObject<(() => Promise<void>) | null>;
 }
 
 type DrillMode = 'line-walk' | 'flashcard';
@@ -48,6 +49,7 @@ interface PendingFeedback {
   failed: boolean;
   durationMs: number;
   selectedRating: ReviewRating;
+  committed?: boolean;
 }
 
 export function DrillView({
@@ -57,6 +59,7 @@ export function DrillView({
   targetLeafId,
   onClearTargetLine,
   onSwitchToLesson,
+  beforeBackupFlushRef,
 }: DrillViewProps) {
   const [drillMode, setDrillMode] = useState<DrillMode>('line-walk');
   const [selectedVariationId, setSelectedVariationId] = useState<string | null>(
@@ -77,6 +80,74 @@ export function DrillView({
   cardsRef.current = cardsByKey;
   const userToggledModeRef = useRef(false);
   const submittingRef = useRef(false);
+  const pendingFeedbackRef = useRef<PendingFeedback | null>(null);
+  pendingFeedbackRef.current = pendingFeedback;
+  const isFreeRunRef = useRef(isFreeRun);
+  isFreeRunRef.current = isFreeRun;
+  const flushPromiseRef = useRef<Promise<void> | null>(null);
+
+  const persistPendingFeedback = useCallback(
+    async (pending: PendingFeedback, rating: ReviewRating) => {
+      if (pending.committed || isFreeRunRef.current) {
+        if (flushPromiseRef.current) await flushPromiseRef.current;
+        return;
+      }
+      pendingFeedbackRef.current = { ...pending, committed: true };
+      setPendingFeedback((prev) =>
+        prev && prev.cardKey === pending.cardKey && !prev.committed
+          ? { ...prev, committed: true }
+          : prev,
+      );
+      const p = (async () => {
+        const updatedCard = await recordCardReview(
+          pending.cardKey,
+          rating,
+          pending.durationMs,
+        );
+        if (updatedCard) {
+          const nextMap = new Map(cardsRef.current);
+          nextMap.set(updatedCard.cardKey, updatedCard);
+          cardsRef.current = nextMap;
+        }
+        setCompletedCount((c) => c + 1);
+      })().finally(() => {
+        if (flushPromiseRef.current === p) flushPromiseRef.current = null;
+      });
+      flushPromiseRef.current = p;
+      await p;
+    },
+    [],
+  );
+
+  const flushPendingFeedback = useCallback(async () => {
+    const pending = pendingFeedbackRef.current;
+    if (!pending) {
+      if (flushPromiseRef.current) await flushPromiseRef.current;
+      return;
+    }
+    await persistPendingFeedback(pending, pending.selectedRating);
+  }, [persistPendingFeedback]);
+
+  useEffect(() => {
+    const onPageHide = () => {
+      void flushPendingFeedback();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      void flushPendingFeedback();
+    };
+  }, [flushPendingFeedback]);
+
+  useEffect(() => {
+    if (!beforeBackupFlushRef) return;
+    beforeBackupFlushRef.current = flushPendingFeedback;
+    return () => {
+      if (beforeBackupFlushRef.current === flushPendingFeedback) {
+        beforeBackupFlushRef.current = null;
+      }
+    };
+  }, [beforeBackupFlushRef, flushPendingFeedback]);
 
   const variations = useMemo(() => extractVariations(nodes), [nodes]);
   const variationOptions = useMemo(
@@ -106,8 +177,10 @@ export function DrillView({
     };
   }, []);
 
-  const handleModeChange = (nextMode: DrillMode) => {
+  const handleModeChange = async (nextMode: DrillMode) => {
+    if (nextMode === drillMode) return;
     userToggledModeRef.current = true;
+    await flushPendingFeedback();
     setDrillMode(nextMode);
     void setMeta('drillMode', nextMode);
   };
@@ -164,7 +237,8 @@ export function DrillView({
     }
   }, [selectedVariationId, isFreeRun, variations]);
 
-  const handleVariationChange = (nextId: string) => {
+  const handleVariationChange = async (nextId: string) => {
+    await flushPendingFeedback();
     const nextVal = nextId || null;
     setSelectedVariationId(nextVal);
     setIsFreeRun(false);
@@ -176,8 +250,15 @@ export function DrillView({
 
   // Start a drill line when repertoire, nodes, or drill mode changes
   useEffect(() => {
+    if (
+      pendingFeedbackRef.current &&
+      !pendingFeedbackRef.current.committed &&
+      !isFreeRunRef.current
+    ) {
+      void flushPendingFeedback();
+    }
     startNextLine();
-  }, [repertoire.id, startNextLine]);
+  }, [repertoire.id, startNextLine, flushPendingFeedback]);
 
   const currentNode = plan ? plan.line[stepIndex] ?? null : null;
   const isDuePrompt = Boolean(
@@ -218,22 +299,11 @@ export function DrillView({
       setSubmitting(true);
       try {
         const rating = overrideRating ?? pendingFeedback.selectedRating;
-        if (!isFreeRun) {
-          const updatedCard = await recordCardReview(
-            pendingFeedback.cardKey,
-            rating,
-            pendingFeedback.durationMs,
-          );
-          if (updatedCard) {
-            const nextMap = new Map(cardsRef.current);
-            nextMap.set(updatedCard.cardKey, updatedCard);
-            cardsRef.current = nextMap;
-          }
-          setCompletedCount((c) => c + 1);
-        }
+        await persistPendingFeedback(pendingFeedback, rating);
 
         const nextIdx = stepIndex + 1;
         const reviewedKey = pendingFeedback.cardKey;
+        pendingFeedbackRef.current = null;
         setPendingFeedback(null);
         setFailedCurrent(false);
         setWrongMoveSan(null);
@@ -262,7 +332,7 @@ export function DrillView({
         setSubmitting(false);
       }
     },
-    [pendingFeedback, plan, stepIndex, drillMode, startNextLine, isFreeRun],
+    [pendingFeedback, plan, stepIndex, drillMode, startNextLine, isFreeRun, persistPendingFeedback],
   );
 
   // Keyboard shortcuts: H for hint; Space/Enter/2/3/4 on feedback card
@@ -282,13 +352,13 @@ export function DrillView({
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault();
           void commitAndAdvance();
-        } else if (!pendingFeedback.failed && e.key === '2') {
+        } else if (!pendingFeedback.failed && !pendingFeedback.committed && e.key === '2') {
           e.preventDefault();
           void commitAndAdvance(2);
-        } else if (!pendingFeedback.failed && e.key === '3') {
+        } else if (!pendingFeedback.failed && !pendingFeedback.committed && e.key === '3') {
           e.preventDefault();
           void commitAndAdvance(3);
-        } else if (!pendingFeedback.failed && e.key === '4') {
+        } else if (!pendingFeedback.failed && !pendingFeedback.committed && e.key === '4') {
           e.preventDefault();
           void commitAndAdvance(4);
         }
@@ -549,7 +619,7 @@ export function DrillView({
           <div className="flex items-center gap-1 rounded-lg bg-zinc-950 p-1">
             <button
               type="button"
-              onClick={() => handleModeChange('line-walk')}
+              onClick={() => void handleModeChange('line-walk')}
               className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 drillMode === 'line-walk'
                   ? 'bg-zinc-800 text-emerald-400'
@@ -561,7 +631,7 @@ export function DrillView({
             </button>
             <button
               type="button"
-              onClick={() => handleModeChange('flashcard')}
+              onClick={() => void handleModeChange('flashcard')}
               className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 drillMode === 'flashcard'
                   ? 'bg-zinc-800 text-emerald-400'
@@ -641,7 +711,7 @@ export function DrillView({
                   <span className="text-[11px] text-zinc-500">Override:</span>
                   <button
                     type="button"
-                    disabled={submitting}
+                    disabled={submitting || pendingFeedback.committed}
                     onClick={() => void commitAndAdvance(2)}
                     className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-amber-300 hover:border-amber-500 disabled:opacity-50"
                   >
@@ -649,7 +719,7 @@ export function DrillView({
                   </button>
                   <button
                     type="button"
-                    disabled={submitting}
+                    disabled={submitting || pendingFeedback.committed}
                     onClick={() => void commitAndAdvance(4)}
                     className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-sky-300 hover:border-sky-500 disabled:opacity-50"
                   >
