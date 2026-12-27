@@ -101,7 +101,10 @@ export async function setMeta<T = string>(key: string, value: T): Promise<void> 
 }
 
 function todayDateKey(date: Date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 async function updateDailyStreak(now: Date): Promise<void> {
@@ -110,8 +113,7 @@ async function updateDailyStreak(now: Date): Promise<void> {
   const currentStreak = Number((await db.meta.get('streak'))?.value ?? '0');
 
   if (lastDate !== today) {
-    const yesterday = new Date(now);
-    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     const nextStreak = lastDate === todayDateKey(yesterday) ? currentStreak + 1 : 1;
     await db.meta.bulkPut([
       { key: 'lastStudyDate', value: today },
@@ -650,9 +652,10 @@ function computeStreakFromReviewLog(
   const sortedDesc = Array.from(dateKeys).sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
   const lastStudyDate = sortedDesc[0];
   let streak = 1;
-  const cursor = new Date(`${lastStudyDate}T00:00:00.000Z`);
+  const [y, m, d] = lastStudyDate.split('-').map(Number);
+  const cursor = new Date(y, m - 1, d);
   for (let i = 1; i < sortedDesc.length; i++) {
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
+    cursor.setDate(cursor.getDate() - 1);
     if (sortedDesc[i] === todayDateKey(cursor)) {
       streak += 1;
     } else {

@@ -238,7 +238,7 @@ describe('puzzle DB helpers', () => {
           cardKey: 'k1',
           cardKind: 'opening',
           rating: 3,
-          reviewedAt: '2026-04-10T10:00:00.000Z',
+          reviewedAt: new Date(2026, 3, 10, 10, 0, 0).toISOString(),
           durationMs: 1000,
         },
         {
@@ -246,7 +246,7 @@ describe('puzzle DB helpers', () => {
           cardKey: 'k1',
           cardKind: 'opening',
           rating: 3,
-          reviewedAt: '2026-04-14T10:00:00.000Z',
+          reviewedAt: new Date(2026, 3, 14, 10, 0, 0).toISOString(),
           durationMs: 1000,
         },
         {
@@ -254,7 +254,7 @@ describe('puzzle DB helpers', () => {
           cardKey: 'k1',
           cardKind: 'opening',
           rating: 3,
-          reviewedAt: '2026-04-15T08:00:00.000Z',
+          reviewedAt: new Date(2026, 3, 15, 0, 30, 0).toISOString(),
           durationMs: 1000,
         },
         {
@@ -262,7 +262,7 @@ describe('puzzle DB helpers', () => {
           cardKey: 'k1',
           cardKind: 'opening',
           rating: 3,
-          reviewedAt: '2026-04-15T20:00:00.000Z',
+          reviewedAt: new Date(2026, 3, 15, 23, 30, 0).toISOString(),
           durationMs: 1000,
         },
       ],
@@ -301,5 +301,59 @@ describe('puzzle DB helpers', () => {
 
     await updateNodeContent('n1', { comment: 'a'.repeat(MAX_COMMENT_LENGTH) });
     expect(updateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('recordPuzzleOutcome updates daily streak using local calendar dates', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(db.puzzles, 'update').mockResolvedValue(1);
+      vi.spyOn(db.cards, 'get').mockResolvedValue(undefined);
+      vi.spyOn(db.cards, 'put').mockResolvedValue('k');
+      vi.spyOn(db.reviewLog, 'add').mockResolvedValue('id');
+      vi.spyOn(db, 'transaction').mockImplementation((async (...args: unknown[]) => {
+        const fn = args[args.length - 1] as () => Promise<unknown>;
+        return fn();
+      }) as never);
+
+      const metaStore = new Map<string, string>();
+      vi.spyOn(db.meta, 'get').mockImplementation((async (key: string) => {
+        const value = metaStore.get(key);
+        return value === undefined ? undefined : { key, value };
+      }) as never);
+      const bulkPutMeta = vi.spyOn(db.meta, 'bulkPut').mockImplementation((async (
+        entries: ReadonlyArray<{ key: string; value: string }>,
+      ) => {
+        for (const entry of entries) {
+          metaStore.set(entry.key, entry.value);
+        }
+        return 'streak';
+      }) as never);
+
+      const puzzle = {
+        id: 'starter-tactics-p1',
+        positionKey: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq -',
+        solutionUcis: ['f3f7'],
+        altUcisByPly: {},
+      };
+
+      vi.setSystemTime(new Date(2026, 3, 15, 0, 30, 0));
+      await recordPuzzleOutcome(puzzle, { solvedCleanly: true, rating: 3, durationMs: 1000 });
+      expect(metaStore.get('lastStudyDate')).toBe('2026-04-15');
+      expect(metaStore.get('streak')).toBe('1');
+
+      // Later the same local day (even if across UTC midnight) does not double-increment
+      vi.setSystemTime(new Date(2026, 3, 15, 23, 30, 0));
+      await recordPuzzleOutcome(puzzle, { solvedCleanly: true, rating: 3, durationMs: 1000 });
+      expect(bulkPutMeta).toHaveBeenCalledTimes(1);
+      expect(metaStore.get('streak')).toBe('1');
+
+      // Next local calendar day increments streak
+      vi.setSystemTime(new Date(2026, 3, 16, 0, 30, 0));
+      await recordPuzzleOutcome(puzzle, { solvedCleanly: true, rating: 3, durationMs: 1000 });
+      expect(metaStore.get('lastStudyDate')).toBe('2026-04-16');
+      expect(metaStore.get('streak')).toBe('2');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
