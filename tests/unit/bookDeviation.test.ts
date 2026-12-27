@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 import { findFirstBookDeviation } from '../../src/core/games/bookDeviation';
+import { MAX_COMMENT_LENGTH } from '../../src/core/validation/security';
 import {
   parseUciInfoLine,
   scanGameForBlunders,
@@ -35,6 +36,16 @@ describe('findFirstBookDeviation', () => {
     const { nodes: italianNodes } = importPgnToNodes('1. e4 e5 2. Nf3 Nc6 3. Bc4', 'italian', 'w');
     const gamePgn = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5';
     expect(findFirstBookDeviation(gamePgn, 'w', [...nodes, ...italianNodes])).toBeNull();
+  });
+
+  it('caps deviation note at MAX_COMMENT_LENGTH when node comment is max length', () => {
+    const annotatedNodes = nodes.map((n) =>
+      n.san === 'Bb5' ? { ...n, comment: 'x'.repeat(MAX_COMMENT_LENGTH) } : n,
+    );
+    const dev = findFirstBookDeviation('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5', 'w', annotatedNodes);
+
+    expect(dev).not.toBeNull();
+    expect(dev?.note.length).toBe(MAX_COMMENT_LENGTH);
   });
 });
 

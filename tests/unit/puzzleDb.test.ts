@@ -7,8 +7,9 @@ import {
   importBackupJson,
   importPuzzlePackJson,
   recordPuzzleOutcome,
+  updateNodeContent,
 } from '../../src/data/local/db';
-import { MAX_BACKUP_BYTES } from '../../src/core/validation/security';
+import { MAX_BACKUP_BYTES, MAX_COMMENT_LENGTH } from '../../src/core/validation/security';
 
 const SAMPLE_PACK_JSON = JSON.stringify({
   version: 1,
@@ -170,6 +171,7 @@ describe('puzzle DB helpers', () => {
     vi.spyOn(db.puzzles, 'toArray').mockResolvedValue([puzzle]);
 
     const json = await exportBackupJson();
+    expect(json).not.toContain('\n');
     const parsed = JSON.parse(json) as { puzzlePacks: unknown[]; puzzles: unknown[] };
     expect(parsed.puzzlePacks).toHaveLength(1);
     expect(parsed.puzzles).toHaveLength(1);
@@ -192,5 +194,25 @@ describe('puzzle DB helpers', () => {
     expect(clearPuzzles).toHaveBeenCalledTimes(1);
     expect(bulkPutPacks).toHaveBeenCalledWith([pack]);
     expect(bulkPutPuzzles).toHaveBeenCalledWith([puzzle]);
+  });
+
+  it('updateNodeContent enforces RepertoireNodeSchema comment and annotation limits', async () => {
+    const updateSpy = vi.spyOn(db.nodes, 'update').mockResolvedValue(1);
+    const arrow = { from: 'e2', to: 'e4', color: 'green' as const };
+    const highlight = { square: 'e4', color: 'green' as const };
+
+    await expect(
+      updateNodeContent('n1', { comment: 'a'.repeat(MAX_COMMENT_LENGTH + 1) }),
+    ).rejects.toThrow();
+    await expect(
+      updateNodeContent('n1', { arrows: Array.from({ length: 65 }, () => arrow) }),
+    ).rejects.toThrow();
+    await expect(
+      updateNodeContent('n1', { highlights: Array.from({ length: 65 }, () => highlight) }),
+    ).rejects.toThrow();
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    await updateNodeContent('n1', { comment: 'a'.repeat(MAX_COMMENT_LENGTH) });
+    expect(updateSpy).toHaveBeenCalledTimes(1);
   });
 });

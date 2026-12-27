@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import type { BoardColor, RepertoireNode } from '../validation/schemas';
+import { MAX_COMMENT_LENGTH } from '../validation/security';
 import { positionKey } from '../chess/positionKey';
 
 export interface BookDeviation {
@@ -61,6 +62,7 @@ export function findFirstBookDeviation(
           const primary = bookNodes[0];
           const moveNumber = Math.floor(i / 2) + 1;
           const prefix = `Repertoire plays ${primary.san} here (you played ${mv.san}).`;
+          const note = primary.comment ? `${prefix} ${primary.comment}` : prefix;
           return {
             positionKey: beforeKey,
             playedSan: mv.san,
@@ -68,7 +70,7 @@ export function findFirstBookDeviation(
             expectedSan: primary.san,
             expectedUci: primary.uci,
             moveNumber,
-            note: primary.comment ? `${prefix} ${primary.comment}` : prefix,
+            note: note.slice(0, MAX_COMMENT_LENGTH),
           };
         }
       }

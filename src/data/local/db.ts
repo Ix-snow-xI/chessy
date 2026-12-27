@@ -16,10 +16,8 @@ import type {
   ReviewRating,
 } from '../../core/validation/schemas';
 import {
-  ArrowSchema,
   BackupPayloadSchema,
   ExerciseSchema,
-  HighlightSchema,
   RepertoireNodeSchema,
 } from '../../core/validation/schemas';
 import {
@@ -333,17 +331,21 @@ export async function updateNodeContent(
   const updates: Partial<RepertoireNode> = {};
 
   if ('comment' in patch) {
-    updates.comment = patch.comment?.trim() ? patch.comment.trim() : undefined;
+    const trimmed = patch.comment?.trim();
+    updates.comment = trimmed
+      ? RepertoireNodeSchema.shape.comment.parse(trimmed)
+      : undefined;
   }
 
   if (patch.arrows !== undefined) {
-    const validArrows = patch.arrows.map((a) => ArrowSchema.parse(a));
-    updates.arrows = validArrows.length > 0 ? validArrows : undefined;
+    const validArrows = RepertoireNodeSchema.shape.arrows.parse(patch.arrows);
+    updates.arrows = validArrows && validArrows.length > 0 ? validArrows : undefined;
   }
 
   if (patch.highlights !== undefined) {
-    const validHighlights = patch.highlights.map((h) => HighlightSchema.parse(h));
-    updates.highlights = validHighlights.length > 0 ? validHighlights : undefined;
+    const validHighlights = RepertoireNodeSchema.shape.highlights.parse(patch.highlights);
+    updates.highlights =
+      validHighlights && validHighlights.length > 0 ? validHighlights : undefined;
   }
 
   if ('exercise' in patch) {
@@ -622,7 +624,7 @@ export async function exportBackupJson(): Promise<string> {
     puzzles,
   };
 
-  return JSON.stringify(payload, null, 2);
+  return JSON.stringify(payload);
 }
 
 export async function importBackupJson(rawJson: string): Promise<void> {
