@@ -9,7 +9,7 @@ import {
   recordPuzzleOutcome,
   updateNodeContent,
 } from '../../src/data/local/db';
-import { MAX_BACKUP_BYTES, MAX_COMMENT_LENGTH } from '../../src/core/validation/security';
+import { MAX_COMMENT_LENGTH, MAX_PUZZLE_PACK_BYTES } from '../../src/core/validation/security';
 
 const SAMPLE_PACK_JSON = JSON.stringify({
   version: 1,
@@ -31,7 +31,7 @@ describe('puzzle DB helpers', () => {
   });
 
   it('validates size and structure in importPuzzlePackJson and writes transactionally', async () => {
-    const oversized = 'a'.repeat(MAX_BACKUP_BYTES + 1);
+    const oversized = 'a'.repeat(MAX_PUZZLE_PACK_BYTES + 1);
     await expect(importPuzzlePackJson(oversized)).rejects.toThrow(/maximum allowed size/i);
 
     await expect(importPuzzlePackJson('{"__proto__":{}}')).rejects.toThrow(/Disallowed JSON key/);

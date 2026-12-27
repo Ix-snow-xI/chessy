@@ -22,6 +22,7 @@ import {
 } from '../../core/validation/schemas';
 import {
   MAX_BACKUP_BYTES,
+  MAX_PUZZLE_PACK_BYTES,
   readResponseTextWithLimit,
   safeJsonParse,
 } from '../../core/validation/security';
@@ -469,9 +470,9 @@ export async function importPuzzlePackJson(
   rawJson: string,
   source: 'bundled' | 'imported' = 'imported',
 ): Promise<ImportPuzzlePackOutput> {
-  if (new TextEncoder().encode(rawJson).byteLength > MAX_BACKUP_BYTES) {
+  if (new TextEncoder().encode(rawJson).byteLength > MAX_PUZZLE_PACK_BYTES) {
     throw new Error(
-      `Puzzle pack file exceeds maximum allowed size (${MAX_BACKUP_BYTES / (1024 * 1024)} MB).`,
+      `Puzzle pack file exceeds maximum allowed size (${MAX_PUZZLE_PACK_BYTES / (1024 * 1024)} MB).`,
     );
   }
 

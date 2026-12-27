@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Upload, X, AlertTriangle, Link2, Check } from 'lucide-react';
 import type { BoardColor } from '../../core/validation/schemas';
+import { MAX_PGN_BYTES } from '../../core/validation/security';
 import { fetchLichessStudyPgn } from '../../core/games/gameFetcher';
 import {
   importRepertoireFromPgn,
@@ -45,10 +46,19 @@ export function ImportPgnModal({ onClose, onImported }: ImportPgnModalProps) {
   const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setPgn(text);
-    if (!title) {
-      setTitle(file.name.replace(/\.pgn$/i, ''));
+    setError(null);
+    try {
+      if (file.size > MAX_PGN_BYTES) {
+        setError(`PGN file exceeds maximum allowed size (${MAX_PGN_BYTES / 1024} KB).`);
+        return;
+      }
+      const text = await file.text();
+      setPgn(text);
+      if (!title) {
+        setTitle(file.name.replace(/\.pgn$/i, ''));
+      }
+    } finally {
+      e.target.value = '';
     }
   };
 

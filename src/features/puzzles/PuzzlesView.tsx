@@ -39,6 +39,7 @@ import {
 } from '../../core/puzzles/puzzleSession';
 import { createNewCard, isCardDue, previewFsrsIntervals } from '../../core/scheduler/fsrs';
 import { playSound } from '../../core/sound';
+import { MAX_PUZZLE_PACK_BYTES } from '../../core/validation/security';
 import type {
   Arrow,
   CardRecord,
@@ -681,6 +682,11 @@ export function PuzzlesView({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      if (file.size > MAX_PUZZLE_PACK_BYTES) {
+        throw new Error(
+          `Puzzle pack file exceeds maximum allowed size (${MAX_PUZZLE_PACK_BYTES / (1024 * 1024)} MB).`,
+        );
+      }
       await flushPendingCleanSolve();
       const text = await file.text();
       const result = await importPuzzlePackJson(text, 'imported');

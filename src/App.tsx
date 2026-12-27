@@ -33,6 +33,7 @@ import { getRepertoireStats } from './core/chess/drillPlanner';
 import { makePuzzleCardKey } from './core/puzzles/puzzlePack';
 import { isCardDue } from './core/scheduler/fsrs';
 import { isSoundMuted, setSoundMuted } from './core/sound';
+import { MAX_BACKUP_BYTES } from './core/validation/security';
 import type { CardRecord, RepertoireNode } from './core/validation/schemas';
 import { DrillView } from './features/openings/DrillView';
 import { LessonView } from './features/openings/LessonView';
@@ -325,6 +326,11 @@ export function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      if (file.size > MAX_BACKUP_BYTES) {
+        throw new Error(
+          `Backup file exceeds maximum allowed size (${MAX_BACKUP_BYTES / (1024 * 1024)} MB).`,
+        );
+      }
       const text = await file.text();
       await importBackupJson(text);
       pendingSelectIdRef.current = null;
