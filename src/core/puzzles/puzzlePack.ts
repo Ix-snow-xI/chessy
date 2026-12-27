@@ -1,9 +1,11 @@
 import { Chess } from 'chess.js';
 import { makeCardKey, positionKey } from '../chess/positionKey';
+import { isCardDue } from '../scheduler/fsrs';
 import {
   PuzzlePackFileSchema,
   PuzzlePackSchema,
   PuzzleRecordSchema,
+  type CardRecord,
   type PuzzlePack,
   type PuzzleRecord,
 } from '../validation/schemas';
@@ -313,4 +315,30 @@ export function makePuzzleCardKey(
     throw new Error('Puzzle must have at least one solution move.');
   }
   return makeCardKey('puzzle', puzzle.positionKey, firstUci);
+}
+
+/**
+ * Selects due puzzles deduplicated by canonical FSRS cardKey, preferring
+ * attempted puzzles over unattempted ones and sorting by due timestamp.
+ */
+export function selectDuePuzzles<
+  T extends Pick<PuzzleRecord, 'number' | 'positionKey' | 'solutionUcis' | 'status'>,
+>(puzzles: readonly T[], cardsByKey: ReadonlyMap<string, CardRecord>, now = new Date()): T[] {
+  const byKey = new Map<string, { puzzle: T; due: string }>();
+  for (const puzzle of puzzles) {
+    const key = makePuzzleCardKey(puzzle);
+    const card = cardsByKey.get(key);
+    if (!card || !isCardDue(card, now)) continue;
+    const existing = byKey.get(key);
+    if (!existing || (existing.puzzle.status === 'unsolved' && puzzle.status !== 'unsolved')) {
+      byKey.set(key, { puzzle, due: card.due });
+    }
+  }
+
+  return Array.from(byKey.values())
+    .sort((a, b) => {
+      const byDue = a.due.localeCompare(b.due);
+      return byDue !== 0 ? byDue : a.puzzle.number - b.puzzle.number;
+    })
+    .map((entry) => entry.puzzle);
 }

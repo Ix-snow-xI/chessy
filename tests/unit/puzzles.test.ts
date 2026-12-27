@@ -2,12 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EngineEvaluator } from '../../src/core/engine/stockfishWorker';
 import {
   makePuzzleCardKey,
+  selectDuePuzzles,
   validateAndNormalizePuzzlePack,
 } from '../../src/core/puzzles/puzzlePack';
 import {
   checkAlternateMoveWithEngine,
   evaluatePuzzleMove,
 } from '../../src/core/puzzles/puzzleSession';
+import { createNewCard } from '../../src/core/scheduler/fsrs';
+import type { CardRecord, PuzzleRecord } from '../../src/core/validation/schemas';
 
 // White to move: 1. Qxf7# (or 1. Bxf7+ Kxf7 2. Qe6+ ...; let's use a crisp tactical position)
 // Position: White Ke1, Qd1, Bc4, Nf3; Black Ke8, Qd8, Bc5, Nc6, pawns a7..h7 except f7 undefended?
@@ -240,5 +243,55 @@ describe('checkAlternateMoveWithEngine', () => {
 
     const faster = await checkAlternateMoveWithEngine(engine, MULTI_PLY_FEN, 'c4f7', 'd1h5');
     expect(faster).toMatchObject({ accepted: true, reason: 'forced-mate', deltaCp: -10 });
+  });
+});
+
+describe('selectDuePuzzles', () => {
+  it('deduplicates colliding cardKeys, prefers attempted puzzles over unsolved, and sorts by due then number', () => {
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    const makePuzzle = (
+      number: number,
+      positionKey: string,
+      uci: string,
+      status: PuzzleRecord['status'],
+    ): Pick<PuzzleRecord, 'number' | 'positionKey' | 'solutionUcis' | 'status'> => ({
+      number,
+      positionKey,
+      solutionUcis: [uci],
+      status,
+    });
+
+    const twinEarlyUnsolved = makePuzzle(10, 'pos-shared', 'c4f7', 'unsolved');
+    const twinLateSolved = makePuzzle(500, 'pos-shared', 'c4f7', 'solved');
+    const twinSecondFailed = makePuzzle(600, 'pos-shared', 'c4f7', 'failed');
+    const distinctDueEarlier = makePuzzle(200, 'pos-other', 'd1h5', 'failed');
+    const distinctNotDue = makePuzzle(5, 'pos-future', 'f3g5', 'solved');
+
+    const sharedCard: CardRecord = {
+      ...createNewCard('puzzle', 'pos-shared', 'c4f7', ['c4f7'], now),
+      due: '2026-06-01T11:00:00.000Z',
+    };
+    const otherCard: CardRecord = {
+      ...createNewCard('puzzle', 'pos-other', 'd1h5', ['d1h5'], now),
+      due: '2026-06-01T10:00:00.000Z',
+    };
+    const futureCard: CardRecord = {
+      ...createNewCard('puzzle', 'pos-future', 'f3g5', ['f3g5'], now),
+      due: '2026-06-02T10:00:00.000Z',
+    };
+
+    const cardsByKey = new Map<string, CardRecord>([
+      [sharedCard.cardKey, sharedCard],
+      [otherCard.cardKey, otherCard],
+      [futureCard.cardKey, futureCard],
+    ]);
+
+    const result = selectDuePuzzles(
+      [distinctNotDue, twinEarlyUnsolved, distinctDueEarlier, twinLateSolved, twinSecondFailed],
+      cardsByKey,
+      now,
+    );
+
+    expect(result).toEqual([distinctDueEarlier, twinLateSolved]);
   });
 });

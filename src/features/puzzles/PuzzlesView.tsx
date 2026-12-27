@@ -31,13 +31,13 @@ import { ChessBoard } from '../../components/ChessBoard';
 import type { getRepertoireStats } from '../../core/chess/drillPlanner';
 import { positionKey } from '../../core/chess/positionKey';
 import { StockfishWorkerEngine } from '../../core/engine/stockfishWorker';
-import { makePuzzleCardKey } from '../../core/puzzles/puzzlePack';
+import { makePuzzleCardKey, selectDuePuzzles } from '../../core/puzzles/puzzlePack';
 import {
   checkAlternateMoveWithEngine,
   evaluatePuzzleMove,
   type EngineAlternateResult,
 } from '../../core/puzzles/puzzleSession';
-import { createNewCard, isCardDue, previewFsrsIntervals } from '../../core/scheduler/fsrs';
+import { createNewCard, previewFsrsIntervals } from '../../core/scheduler/fsrs';
 import { playSound } from '../../core/sound';
 import { MAX_PUZZLE_PACK_BYTES } from '../../core/validation/security';
 import type {
@@ -268,15 +268,12 @@ export function PuzzlesView({
     });
   }, [packPuzzles, chapterFilter, difficultyFilter]);
 
-  const dueCountInPack = useMemo(() => {
-    const now = new Date();
-    let count = 0;
-    for (const p of scopedPuzzles) {
-      const card = cardsByKey.get(makePuzzleCardKey(p));
-      if (card && isCardDue(card, now)) count += 1;
-    }
-    return count;
-  }, [scopedPuzzles, cardsByKey]);
+  const dueScopedPuzzles = useMemo(
+    () => selectDuePuzzles(scopedPuzzles, cardsByKey),
+    [scopedPuzzles, cardsByKey],
+  );
+
+  const dueCountInPack = dueScopedPuzzles.length;
 
   const solvedCountInScope = useMemo(
     () => scopedPuzzles.filter((p) => p.status === 'solved').length,
@@ -284,26 +281,16 @@ export function PuzzlesView({
   );
 
   const filteredPuzzles = useMemo(() => {
-    const now = new Date();
     const statusFiltered =
       statusFilter === 'all'
         ? scopedPuzzles
         : scopedPuzzles.filter((p) => p.status === statusFilter);
 
     if (viewMode === 'book') return statusFiltered;
-
-    return statusFiltered
-      .filter((p) => {
-        const card = cardsByKey.get(makePuzzleCardKey(p));
-        return Boolean(card && isCardDue(card, now));
-      })
-      .sort((a, b) => {
-        const dueA = cardsByKey.get(makePuzzleCardKey(a))?.due ?? '';
-        const dueB = cardsByKey.get(makePuzzleCardKey(b))?.due ?? '';
-        const byDue = dueA.localeCompare(dueB);
-        return byDue !== 0 ? byDue : a.number - b.number;
-      });
-  }, [scopedPuzzles, statusFilter, viewMode, cardsByKey]);
+    return statusFilter === 'all'
+      ? dueScopedPuzzles
+      : selectDuePuzzles(statusFiltered, cardsByKey);
+  }, [scopedPuzzles, statusFilter, viewMode, dueScopedPuzzles, cardsByKey]);
 
   const flushPendingCleanSolve = useCallback(async () => {
     const pending = postSolveRef.current;
