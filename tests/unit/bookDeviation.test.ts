@@ -47,6 +47,28 @@ describe('findFirstBookDeviation', () => {
     expect(dev).not.toBeNull();
     expect(dev?.note.length).toBe(MAX_COMMENT_LENGTH);
   });
+
+  it('replays custom-[FEN] games from their starting position without throwing', () => {
+    const customPgn = `[Event "Thematic"]
+[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]
+
+1... e5 2. Nf3 Nc6 3. Bc4 Bc5`;
+    const dev = findFirstBookDeviation(customPgn, 'w', nodes);
+
+    expect(dev).not.toBeNull();
+    expect(dev?.moveNumber).toBe(3);
+    expect(dev?.playedSan).toBe('Bc4');
+    expect(dev?.expectedSan).toBe('Bb5');
+  });
+
+  it('returns null instead of throwing when a custom FEN / variant PGN cannot be replayed', () => {
+    const badCustomPgn = `[Variant "Chess960"]
+[FEN "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1"]
+
+1. d4 d5`;
+    expect(() => findFirstBookDeviation(badCustomPgn, 'w', nodes)).not.toThrow();
+    expect(findFirstBookDeviation(badCustomPgn, 'w', nodes)).toBeNull();
+  });
 });
 
 describe('Stockfish UCI parser & blunder scanner', () => {

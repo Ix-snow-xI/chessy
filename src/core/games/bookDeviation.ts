@@ -43,7 +43,13 @@ export function findFirstBookDeviation(
   }
 
   const history = game.history({ verbose: true });
-  const replay = new Chess();
+  let replay: Chess;
+  try {
+    const startFen = game.getHeaders().FEN;
+    replay = startFen ? new Chess(startFen) : new Chess();
+  } catch {
+    return null;
+  }
   let matchedUserMoves = 0;
 
   for (let i = 0; i < history.length; i++) {
@@ -60,7 +66,7 @@ export function findFirstBookDeviation(
         } else if (matchedUserMoves > 0) {
           // Only flag after the user has actually entered a repertoire (avoids Move-1 false positives)
           const primary = bookNodes[0];
-          const moveNumber = Math.floor(i / 2) + 1;
+          const moveNumber = Number.parseInt(replay.fen().split(/\s+/)[5] ?? '1', 10) || 1;
           const prefix = `Repertoire plays ${primary.san} here (you played ${mv.san}).`;
           const note = primary.comment ? `${prefix} ${primary.comment}` : prefix;
           return {
@@ -76,7 +82,11 @@ export function findFirstBookDeviation(
       }
     }
 
-    replay.move(mv);
+    try {
+      replay.move(mv);
+    } catch {
+      return null;
+    }
   }
 
   return null;

@@ -113,6 +113,23 @@ describe('importPgnToNodes', () => {
     const rootNf6Nodes = res.nodes.filter((n) => n.parentId === null && n.san === 'Nf6');
     expect(rootNf6Nodes).toHaveLength(2);
     expect(rootNf6Nodes.map((n) => n.comment)).toEqual(['Alekhine', 'Indian']);
+    expect(rootNf6Nodes.map((n) => n.ply)).toEqual([2, 2]);
+  });
+
+  it('computes initial ply from [FEN] side-to-move and fullmove number', () => {
+    const pgn = `
+[Event "Black Move 5"]
+[FEN "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 2 3"]
+
+3... Nf6 4. Bc4
+`;
+    const res = importPgnToNodes(pgn, 'fen-ply', 'b');
+
+    expect(res.warnings).toHaveLength(0);
+    expect(res.nodes.map((n) => ({ san: n.san, ply: n.ply }))).toEqual([
+      { san: 'Nf6', ply: 6 },
+      { san: 'Bc4', ply: 7 },
+    ]);
   });
 
   it('ignores [Tag "..."] lines inside brace comments when splitting chapters', () => {

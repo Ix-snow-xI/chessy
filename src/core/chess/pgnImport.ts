@@ -304,9 +304,13 @@ export function importPgnToNodes(
 
   for (const segment of segments) {
     let startFen = START_FEN;
+    let initialPly = 0;
     if (segment.headers.FEN) {
       try {
         startFen = new Chess(segment.headers.FEN).fen();
+        const [, turn = 'w', , , , fullmoveRaw = '1'] = startFen.split(/\s+/);
+        const fullmove = Math.max(1, Number.parseInt(fullmoveRaw, 10) || 1);
+        initialPly = (fullmove - 1) * 2 + (turn === 'b' ? 1 : 0);
       } catch {
         warnings.push(`Skipped chapter with invalid FEN "${segment.headers.FEN}".`);
         continue;
@@ -316,7 +320,7 @@ export function importPgnToNodes(
     const tokens = tokenizeMoveText(segment.moveText);
     if (tokens.length === 0) continue;
 
-    const rootCursor: Cursor = { fen: startFen, nodeId: null, ply: 0 };
+    const rootCursor: Cursor = { fen: startFen, nodeId: null, ply: initialPly };
 
     const skipVariation = (startIdx: number): number => {
       let idx = startIdx;

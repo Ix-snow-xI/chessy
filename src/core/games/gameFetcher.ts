@@ -29,6 +29,7 @@ export interface ImportedGame {
 interface ChessComArchiveGame {
   url?: string;
   pgn?: string;
+  rules?: string;
   end_time?: number;
   time_class?: string;
   white?: { username?: string; result?: string };
@@ -68,6 +69,7 @@ export async function fetchChessComGames(
     for (const g of games) {
       if (collected.length >= safeLimit) break;
       if (!g.pgn) continue;
+      if (g.rules && g.rules !== 'chess') continue;
       const whiteName = g.white?.username ?? 'White';
       const blackName = g.black?.username ?? 'Black';
       const isWhite = whiteName.toLowerCase() === cleanUser;
@@ -96,6 +98,7 @@ export async function fetchChessComGames(
 interface LichessNdjsonGame {
   id: string;
   pgn?: string;
+  variant?: string;
   createdAt?: number;
   speed?: string;
   winner?: 'white' | 'black';
@@ -135,6 +138,7 @@ export async function fetchLichessGames(
     try {
       const g = safeJsonParse(line) as LichessNdjsonGame;
       if (!g.pgn) continue;
+      if (g.variant && g.variant !== 'standard') continue;
       const whiteName = g.players?.white?.user?.name ?? 'White';
       const blackName = g.players?.black?.user?.name ?? 'Black';
       const isWhite = whiteName.toLowerCase() === cleanUser.toLowerCase();
