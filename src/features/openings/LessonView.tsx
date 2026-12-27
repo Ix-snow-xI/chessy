@@ -69,6 +69,7 @@ export function LessonView({
   const [selectedVariationId, setSelectedVariationId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [variationQuery, setVariationQuery] = useState('');
+  const [resetNonce, setResetNonce] = useState(0);
 
   // Reset position when switching repertoires
   useEffect(() => {
@@ -317,6 +318,7 @@ export function LessonView({
   const handleBoardMove = (uci: string) => {
     const matched = nextChildren.find((c) => c.uci === uci);
     if (matched) goTo(matched.id);
+    else setResetNonce((n) => n + 1);
   };
 
   const exercise = currentNode?.exercise;
@@ -350,6 +352,7 @@ export function LessonView({
             lastMove={lastMove}
             arrows={editing ? draftArrows : currentNode?.arrows}
             highlights={editing ? draftHighlights : currentNode?.highlights}
+            resetNonce={resetNonce}
             onMove={handleBoardMove}
           />
         </div>
