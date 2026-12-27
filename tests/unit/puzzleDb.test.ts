@@ -6,6 +6,7 @@ import {
   exportBackupJson,
   importBackupJson,
   importPuzzlePackJson,
+  recordCardReview,
   recordPuzzleOutcome,
   resolveRepertoireConflictsInDb,
   updateNodeContent,
@@ -480,5 +481,81 @@ describe('puzzle DB helpers', () => {
     expect(anyOf).toHaveBeenCalledWith(['start']);
     expect(bulkDeleteNodes).toHaveBeenCalledWith(['n2']);
     expect(bulkDeleteCards).toHaveBeenCalledWith(['opening:start:d2d4']);
+  });
+
+  it('recordCardReview returns null for missing cards and updates streak across local midnight and missed days', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(db, 'transaction').mockImplementation((async (...args: unknown[]) => {
+        const fn = args[args.length - 1] as () => Promise<unknown>;
+        return fn();
+      }) as never);
+
+      const cardStore = new Map<string, Record<string, unknown>>([
+        [
+          'opening:start:e2e4',
+          {
+            cardKey: 'opening:start:e2e4',
+            cardKind: 'opening',
+            positionKey: 'start',
+            expectedUci: 'e2e4',
+            due: new Date(2026, 3, 15, 0, 0, 0).toISOString(),
+            stability: 0,
+            difficulty: 0,
+            elapsedDays: 0,
+            scheduledDays: 0,
+            reps: 0,
+            lapses: 0,
+            state: 0,
+          },
+        ],
+      ]);
+      vi.spyOn(db.cards, 'get').mockImplementation(
+        (async (key: string) => cardStore.get(key)) as never,
+      );
+      vi.spyOn(db.cards, 'put').mockImplementation((async (card: Record<string, unknown>) => {
+        cardStore.set(String(card.cardKey), card);
+        return String(card.cardKey);
+      }) as never);
+      const addLog = vi.spyOn(db.reviewLog, 'add').mockResolvedValue('r1');
+
+      const metaStore = new Map<string, string>();
+      vi.spyOn(db.meta, 'get').mockImplementation((async (key: string) => {
+        const value = metaStore.get(key);
+        return value === undefined ? undefined : { key, value };
+      }) as never);
+      vi.spyOn(db.meta, 'bulkPut').mockImplementation((async (
+        entries: ReadonlyArray<{ key: string; value: string }>,
+      ) => {
+        for (const entry of entries) metaStore.set(entry.key, entry.value);
+        return 'streak';
+      }) as never);
+
+      expect(await recordCardReview('opening:missing', 3, 500)).toBeNull();
+      expect(addLog).not.toHaveBeenCalled();
+
+      // Just before local midnight -> streak 1
+      vi.setSystemTime(new Date(2026, 3, 15, 23, 59, 59));
+      const c1 = await recordCardReview('opening:start:e2e4', 3, 1200);
+      expect(c1?.reps).toBe(1);
+      expect(metaStore.get('lastStudyDate')).toBe('2026-04-15');
+      expect(metaStore.get('streak')).toBe('1');
+
+      // Just after local midnight -> consecutive local day increments streak to 2
+      vi.setSystemTime(new Date(2026, 3, 16, 0, 0, 1));
+      const c2 = await recordCardReview('opening:start:e2e4', 3, 900);
+      expect(c2?.reps).toBe(2);
+      expect(metaStore.get('lastStudyDate')).toBe('2026-04-16');
+      expect(metaStore.get('streak')).toBe('2');
+
+      // Missing a calendar day resets streak back to 1
+      vi.setSystemTime(new Date(2026, 3, 18, 9, 0, 0));
+      await recordCardReview('opening:start:e2e4', 3, 800);
+      expect(metaStore.get('lastStudyDate')).toBe('2026-04-18');
+      expect(metaStore.get('streak')).toBe('1');
+      expect(addLog).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

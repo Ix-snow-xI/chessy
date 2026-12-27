@@ -30,7 +30,7 @@ test.describe('Chess Lab smoke', () => {
     // 1. Starter repertoires seeded (starts in Lesson mode)
     await expect(page.getByRole('heading', { name: 'Chess Lab' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Italian Game', level: 2 })).toBeVisible();
-    await expect(page.getByText('Sicilian Defense: Najdorf')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Sicilian Defense: Najdorf')).toBeVisible();
 
     // 2. Shortcuts modal opens with ? and closes with Escape
     await page.keyboard.press('?');

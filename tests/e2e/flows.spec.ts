@@ -35,6 +35,13 @@ async function playBoardMove(
   await page.mouse.click(p2.x, p2.y);
 }
 
+function queueItem(page: Page, title: string): Locator {
+  return page
+    .getByRole('main')
+    .locator('div.lg\\:block', { hasText: 'Openings Queue' })
+    .getByText(title, { exact: true });
+}
+
 test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
   test('M0: Drill mode grading, FSRS overrides, mode persistence, and Backup/Restore', async ({
     page,
@@ -63,12 +70,16 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     // Use Easy (4) override
     await page.keyboard.press('4');
     await expect(page.getByText('Session reviews completed')).toBeVisible();
-    await expect(page.locator('aside').getByText('1d')).toBeVisible();
+    await expect(main.locator('header').getByText('1d', { exact: true })).toBeVisible();
     await expect(main.locator('text=Session reviews completed').locator('..')).toContainText('2');
 
     // Toggle Line-Walk -> Flashcard Jump without losing session count, and persist across reload
     await page.getByRole('button', { name: 'Flashcard Jump' }).click();
+    await expect(page.getByRole('button', { name: 'Flashcard Jump' })).toHaveClass(
+      /text-emerald-400/,
+    );
     await expect(main.locator('text=Session reviews completed').locator('..')).toContainText('2');
+    await page.waitForTimeout(100);
     await page.reload();
     await page.getByRole('button', { name: /Drill \(FSRS\)/i }).click();
     await expect(page.getByRole('button', { name: 'Flashcard Jump' })).toHaveClass(
@@ -89,7 +100,7 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await dialog.locator('textarea').fill('1. c4 e5 2. Nc3');
     await dialog.getByRole('button', { name: 'Import Opening' }).click();
     await expect(dialog).toBeHidden();
-    const extraInSidebar = page.locator('aside').getByText('Temporary Extra');
+    const extraInSidebar = queueItem(page, 'Temporary Extra');
     await expect(extraInSidebar).toBeVisible();
     await extraInSidebar.click();
     await expect(page.getByRole('heading', { name: 'Temporary Extra', level: 2 })).toBeVisible();
@@ -160,7 +171,7 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
 
     // Reload and verify persistence
     await page.reload();
-    await page.locator('aside').getByText('Italian Game').click();
+    await queueItem(page, 'Italian Game').click();
     await page.keyboard.press('ArrowRight');
     await expect(page.getByText('E2E updated e4 explanation.')).toBeVisible();
     await expect(page.getByText('Why open with 1. e4?')).toBeVisible();
@@ -188,15 +199,15 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await dialog.getByRole('button', { name: 'Keep Selected & Prune Others' }).click();
 
     await expect(dialog).toBeHidden();
-    await page.locator('aside').getByText('Conflict Pruning Test').click();
+    await queueItem(page, 'Conflict Pruning Test').click();
     await expect(page.getByRole('heading', { name: 'Conflict Pruning Test', level: 2 })).toBeVisible();
 
     // Verify Bb5 was pruned and Bc4 remained
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('ArrowRight');
     }
-    await expect(page.getByRole('button', { name: 'Bc4' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Bb5' })).toBeHidden();
+    await expect(page.getByRole('button', { name: /^3\. Bc4\b/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^3\. Bb5\b/ })).toBeHidden();
 
     // 2. Lichess Study URL fetch (mocked API route)
     await page.route('**/api/study/test1234.pgn', async (route) => {
@@ -230,14 +241,14 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await dialog.getByRole('button', { name: 'Import Opening' }).click();
 
     await expect(dialog).toBeHidden();
-    await page.locator('aside').getByText('Queen Gambit Study').click();
+    await queueItem(page, 'Queen Gambit Study').click();
     await expect(page.getByRole('heading', { name: 'Queen Gambit Study', level: 2 })).toBeVisible();
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press('ArrowRight');
     }
     await expect(page.getByText('Choose Continuation')).toBeVisible();
-    await expect(page.getByRole('button', { name: /e6/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /c6/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: '2...e6 Main', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^2\.\.\.c6\b/ })).toBeVisible();
   });
 
   test('M2: Real Stockfish WASM scan on pasted blunder game, offline drill, practice & delete', async ({
@@ -333,7 +344,7 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Chess Lab' })).toBeVisible();
-    await expect(page.locator('aside').getByText('Italian Game')).toBeVisible();
+    await expect(queueItem(page, 'Italian Game')).toBeVisible();
     await expect(page.locator('aside').getByText('Offline', { exact: true })).toBeVisible();
 
     await context.setOffline(false);
@@ -343,8 +354,8 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('aside').getByText('Italian Game')).toBeVisible();
-    await expect(page.locator('aside').getByText('Sicilian Defense: Najdorf')).toBeVisible();
+    await expect(queueItem(page, 'Italian Game')).toBeVisible();
+    await expect(queueItem(page, 'Sicilian Defense: Najdorf')).toBeVisible();
 
     // Open Opening Library modal from sidebar
     await page.locator('aside').getByRole('button', { name: 'Library' }).click();
@@ -380,7 +391,7 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await dialog.getByRole('button', { name: 'Add All (1)' }).click();
     await expect(dialog.getByText(/3 of 50 in repertoire/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Remove' })).toBeVisible();
-    await expect(page.locator('aside').getByText('Spanish Opening (Ruy Lopez)')).toBeVisible();
+    await expect(queueItem(page, 'Spanish Opening (Ruy Lopez)')).toBeVisible();
 
     // Sync button refreshes catalog opening while preserving progress
     await dialog.getByRole('button', { name: 'Sync', exact: true }).click();
@@ -390,7 +401,7 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await dialog.getByRole('button', { name: 'Remove' }).click();
     await expect(dialog.getByText(/2 of 50 in repertoire/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Add to Repertoire' })).toBeVisible();
-    await expect(page.locator('aside').getByText('Spanish Opening (Ruy Lopez)')).toBeHidden();
+    await expect(queueItem(page, 'Spanish Opening (Ruy Lopez)')).toBeHidden();
 
     // Re-add and click Open to jump straight to Spanish Opening
     await dialog.getByRole('button', { name: 'Add to Repertoire' }).click();
@@ -415,7 +426,7 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
 
     // Open Puzzles tab from sidebar
     await page.locator('aside').getByRole('button', { name: /Puzzles/i }).click();
-    await expect(page.getByRole('heading', { name: 'Puzzles', level: 2 })).toBeVisible();
+    await expect(page.getByLabel('Puzzle pack')).toBeVisible();
 
     const main = page.getByRole('main');
     const progressLocator = main
@@ -466,8 +477,51 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     ).toBeVisible();
     await expect(page.getByLabel('Puzzle pack')).toHaveValue('e2e-custom-pack');
     await expect(progressLocator).toHaveText('0/1 (0%)');
+    await expect(main.getByText(/#1 · Chapter 1: Back Rank/)).toBeVisible();
+    await expect(main.getByText('White to move — deliver back-rank mate.')).toBeVisible();
+  });
+
+  test('Regressions (#1–#3): off-book lesson move, Drill this line switch, and Unsolved puzzle Hint pinning', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const main = page.getByRole('main');
+    await expect(page.getByRole('heading', { name: 'Italian Game', level: 2 })).toBeVisible();
+
+    // Finding #1: Off-book move in LessonView resets cleanly without freezing the board
+    await playBoardMove(page, main, 'd2', 'd4', 'white');
+    await expect(main.getByText(/^Start\s*· Italian Game$/)).toBeVisible();
+    await playBoardMove(page, main, 'e2', 'e4', 'white');
+    await expect(main.getByText(/^1\. e4\s*· Italian Game$/)).toBeVisible();
+
+    // Finding #3: Switching openings after "Drill this line" clears Free Run and records FSRS
+    await page.getByRole('button', { name: 'Drill this line' }).click();
+    await expect(main.getByText('Free Run', { exact: true })).toBeVisible();
+    await queueItem(page, 'Sicilian Defense: Najdorf').click();
     await expect(
-      main.getByText(/#1 · Chapter 1: Back Rank · White to move — deliver back-rank mate\./),
+      page.getByRole('heading', { name: 'Sicilian Defense: Najdorf', level: 2 }),
     ).toBeVisible();
+    await expect(main.getByText('Free Run', { exact: true })).toBeHidden();
+    await expect(main.getByText('Your Turn — Move 1')).toBeVisible({ timeout: 5000 });
+    await playBoardMove(page, main, 'c7', 'c5', 'black');
+    await expect(main.getByText('Rated Good')).toBeVisible();
+    await page.keyboard.press('Space');
+
+    // Finding #2: Hint in Unsolved keeps active puzzle pinned instead of jumping away
+    await page.locator('aside').getByRole('button', { name: /Puzzles/i }).click();
+    await expect(page.getByLabel('Puzzle pack')).toBeVisible();
+    await main.getByRole('button', { name: 'Unsolved', exact: true }).click();
+    await expect(main.getByText(/#1 · Chapter 1: Mate in 2/)).toBeVisible();
+
+    await main.getByRole('button', { name: /Hint/i }).click();
+    await expect(main.getByText(/#1 · Chapter 1: Mate in 2/)).toBeVisible();
+
+    // Complete puzzle #1 after Hint, then Next Puzzle advances to #2
+    await playBoardMove(page, main, 'b3', 'b8', 'white');
+    await expect(main.getByText('Move 2 of 2')).toBeVisible({ timeout: 5000 });
+    await playBoardMove(page, main, 'd1', 'd8', 'white');
+    await expect(main.getByText('Puzzle Complete (Rated Again)')).toBeVisible();
+    await main.getByRole('button', { name: /Next Puzzle/i }).click();
+    await expect(main.getByText(/#2 · Chapter 1: Mate in 2/)).toBeVisible();
   });
 });
