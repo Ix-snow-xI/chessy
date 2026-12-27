@@ -74,6 +74,7 @@ export class StockfishWorkerEngine implements EngineEvaluator {
   private terminated = false;
   private readyReject: ((reason?: unknown) => void) | null = null;
   private activeReject: ((reason?: unknown) => void) | null = null;
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(workerUrl = '/engine/stockfish-19-lite-single.js') {
     this.worker = new Worker(workerUrl);
@@ -113,7 +114,19 @@ export class StockfishWorkerEngine implements EngineEvaluator {
     this.readyPromise.catch(() => {});
   }
 
-  async evaluate(
+  evaluate(
+    fen: string,
+    opts: { depth: number; multiPv: number },
+  ): Promise<MultiPvLine[]> {
+    const run = this.queue.then(() => this.evaluateSingle(fen, opts));
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private async evaluateSingle(
     fen: string,
     opts: { depth: number; multiPv: number },
   ): Promise<MultiPvLine[]> {
@@ -124,6 +137,10 @@ export class StockfishWorkerEngine implements EngineEvaluator {
     if (this.terminated) {
       throw new ScanCancelledError();
     }
+
+    const safeFen = assertSafeUciFen(fen);
+    const safeDepth = Math.max(1, Math.min(30, Math.trunc(opts.depth)));
+    const safeMultiPv = Math.max(1, Math.min(10, Math.trunc(opts.multiPv)));
 
     return new Promise<MultiPvLine[]>((resolve, reject) => {
       const latestByPv = new Map<number, MultiPvLine>();
@@ -158,10 +175,6 @@ export class StockfishWorkerEngine implements EngineEvaluator {
         reject(reason);
       };
 
-      const safeFen = assertSafeUciFen(fen);
-      const safeDepth = Math.max(1, Math.min(30, Math.trunc(opts.depth)));
-      const safeMultiPv = Math.max(1, Math.min(10, Math.trunc(opts.multiPv)));
-
       this.worker.addEventListener('message', onMsg);
       this.worker.addEventListener('error', onErr, { once: true });
       this.worker.postMessage(`setoption name MultiPV value ${safeMultiPv}`);
@@ -187,12 +200,16 @@ export class StockfishWorkerEngine implements EngineEvaluator {
 }
 
 function uciToSan(fen: string, uci: string): string {
-  const chess = new Chess(fen);
-  const from = uci.slice(0, 2);
-  const to = uci.slice(2, 4);
-  const promotion = uci.slice(4, 5) || undefined;
-  const mv = chess.move({ from, to, promotion });
-  return mv ? mv.san : uci;
+  try {
+    const chess = new Chess(fen);
+    const from = uci.slice(0, 2);
+    const to = uci.slice(2, 4);
+    const promotion = uci.slice(4, 5) || undefined;
+    const mv = chess.move({ from, to, promotion });
+    return mv ? mv.san : uci;
+  } catch {
+    return uci;
+  }
 }
 
 function pvToSanLine(fen: string, ucis: string[] | undefined, maxPlies = 4): string {
