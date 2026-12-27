@@ -222,4 +222,23 @@ describe('checkAlternateMoveWithEngine', () => {
       reason: 'forced-mate',
     });
   });
+
+  it('rejects slower forced mates and accepts equal or faster mates when book is forced mate', async () => {
+    const evaluate = vi.fn().mockResolvedValue([
+      { multipv: 1, scoreCp: 9980, bestMoveUci: 'c4f7' },
+      { multipv: 2, scoreCp: 9940, bestMoveUci: 'f3g5' },
+      { multipv: 3, scoreCp: 9980, bestMoveUci: 'f3f7' },
+      { multipv: 4, scoreCp: 9990, bestMoveUci: 'd1h5' },
+    ]);
+    const engine: EngineEvaluator = { evaluate, terminate: vi.fn() };
+
+    const slower = await checkAlternateMoveWithEngine(engine, MULTI_PLY_FEN, 'c4f7', 'f3g5');
+    expect(slower).toMatchObject({ accepted: false, reason: 'worse-than-book', deltaCp: 40 });
+
+    const equal = await checkAlternateMoveWithEngine(engine, MULTI_PLY_FEN, 'c4f7', 'f3f7');
+    expect(equal).toMatchObject({ accepted: true, reason: 'forced-mate', deltaCp: 0 });
+
+    const faster = await checkAlternateMoveWithEngine(engine, MULTI_PLY_FEN, 'c4f7', 'd1h5');
+    expect(faster).toMatchObject({ accepted: true, reason: 'forced-mate', deltaCp: -10 });
+  });
 });

@@ -89,6 +89,11 @@ function classifyScores(
   thresholdCp: number,
 ): EngineAlternateResult {
   const deltaCp = bookScoreCp - playedScoreCp;
+  if (bookScoreCp >= FORCED_MATE_CP) {
+    return playedScoreCp >= bookScoreCp
+      ? { accepted: true, bookScoreCp, playedScoreCp, deltaCp, reason: 'forced-mate' }
+      : { accepted: false, bookScoreCp, playedScoreCp, deltaCp, reason: 'worse-than-book' };
+  }
   if (playedScoreCp >= FORCED_MATE_CP) {
     return {
       accepted: true,
