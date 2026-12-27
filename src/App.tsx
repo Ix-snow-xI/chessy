@@ -5,13 +5,10 @@ import {
   Plus,
   Download,
   Upload,
-  Trash2,
   BookOpen,
   BookMarked,
   Swords,
   AlertTriangle,
-  Volume2,
-  VolumeX,
   Crosshair,
   Keyboard,
   Menu,
@@ -41,6 +38,8 @@ import { ImportPgnModal } from './features/openings/ImportPgnModal';
 import { OpeningCatalogModal } from './features/openings/OpeningCatalogModal';
 import { MistakesView } from './features/mistakes/MistakesView';
 import { PuzzlesView } from './features/puzzles/PuzzlesView';
+import { RepertoireQueue } from './components/RepertoireQueue';
+import { TelemetryHeader } from './components/TelemetryHeader';
 
 type Mode = 'drill' | 'lesson';
 type Section = 'openings' | 'mistakes' | 'puzzles';
@@ -383,135 +382,58 @@ export function App() {
   }, [selectedNodes]);
 
   const renderRepertoireQueue = (compact = false) => (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Openings Queue
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            setShowImport(true);
-            setMobileMenuOpen(false);
-          }}
-          className="inline-flex items-center gap-1 rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 text-[11px] font-medium text-teal-400 hover:border-teal-500/50 hover:bg-[#151B26]"
-        >
-          <Plus className="h-3 w-3" />
-          Import
-        </button>
-      </div>
-
-      {seeded && repertoires.length === 0 && (
-        <div className="rounded-lg border border-dashed border-[#1E2633] bg-[#0D1118] px-3 py-4 text-center text-xs text-slate-500">
-          No openings in your repertoire yet.
-        </div>
-      )}
-
-      <div className="space-y-1.5">
-        {repertoires.map((rep) => {
-          const stats = statsByRepertoire.get(rep.id);
-          const upToDate = stats ? stats.totalCards - stats.dueCards : 0;
-          const pct =
-            stats && stats.totalCards > 0
-              ? Math.round((upToDate / stats.totalCards) * 100)
-              : 0;
-          const active = section === 'openings' && rep.id === selectedId;
-
-          return (
-            <div
-              key={rep.id}
-              onClick={() => {
-                setSection('openings');
-                setSelectedId(rep.id);
-                setMobileMenuOpen(false);
-              }}
-              className={`group cursor-pointer rounded-lg border transition ${
-                compact ? 'p-2.5' : 'p-3'
-              } ${
-                active
-                  ? 'border-teal-500/60 bg-[#151B26]'
-                  : 'border-[#1E2633] bg-[#0D1118] hover:border-slate-700 hover:bg-[#151B26]/80'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span
-                    className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full border ${
-                      rep.color === 'w'
-                        ? 'border-slate-300 bg-slate-100'
-                        : 'border-slate-600 bg-slate-950'
-                    }`}
-                  />
-                  <span className="truncate text-xs font-semibold text-slate-100">
-                    {rep.title}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (rep.id === selectedId) {
-                      const fallback = repertoires.find((r) => r.id !== rep.id);
-                      setSelectedId(fallback?.id ?? null);
-                    }
-                    void deleteRepertoire(rep.id);
-                  }}
-                  className="rounded p-0.5 text-slate-600 opacity-0 hover:bg-[#1E2633] hover:text-rose-400 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
-                  title="Delete opening"
-                  aria-label="Delete opening"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-
-              {stats && (
-                <div className="mt-2">
-                  <div className="mb-1 flex items-center justify-between font-mono text-[11px] tabular-nums">
-                    <span className="text-slate-400">
-                      {upToDate}/{stats.totalCards} up to date
-                    </span>
-                    <span className={stats.dueCards > 0 ? 'font-semibold text-teal-400' : 'text-slate-500'}>
-                      {stats.dueCards} due
-                    </span>
-                  </div>
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-[#1E2633]">
-                    <div
-                      className="h-full rounded-full bg-teal-400 transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              )}
+    <RepertoireQueue
+      title="Openings Queue"
+      repertoires={repertoires}
+      statsByRepertoire={statsByRepertoire}
+      selectedId={selectedId}
+      highlightSelected={section === 'openings'}
+      onSelect={(repId) => {
+        setSection('openings');
+        setSelectedId(repId);
+        setMobileMenuOpen(false);
+      }}
+      onDelete={(repId) => {
+        if (repId === selectedId) {
+          const fallback = repertoires.find((r) => r.id !== repId);
+          setSelectedId(fallback?.id ?? null);
+        }
+        void deleteRepertoire(repId);
+      }}
+      onImport={() => {
+        setShowImport(true);
+        setMobileMenuOpen(false);
+      }}
+      emptyText="No openings in your repertoire yet."
+      showEmpty={seeded && repertoires.length === 0}
+      compact={compact}
+      footer={
+        !compact && selectedRepertoire && selectedRepertoireStats ? (
+          <div className="border-t border-[#1E2633] pt-3">
+            <div className="mb-1.5 flex items-center justify-between text-[11px]">
+              <span className="font-display font-semibold uppercase tracking-wider text-slate-400">
+                Repertoire Lines
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-teal-400">
+                {selectedUpToDate}/{selectedRepertoireStats.totalCards} ({selectedPct}%)
+              </span>
             </div>
-          );
-        })}
-      </div>
-
-      {!compact && selectedRepertoire && selectedRepertoireStats && (
-        <div className="border-t border-[#1E2633] pt-3">
-          <div className="mb-1.5 flex items-center justify-between text-[11px]">
-            <span className="font-display font-semibold uppercase tracking-wider text-slate-400">
-              Repertoire Lines
-            </span>
-            <span className="font-mono font-semibold tabular-nums text-teal-400">
-              {selectedUpToDate}/{selectedRepertoireStats.totalCards} ({selectedPct}%)
-            </span>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E2633]">
+              <div
+                className="h-full rounded-full bg-teal-400 transition-all"
+                style={{ width: `${selectedPct}%` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-slate-400">
+              <span>
+                {selectedVariationCount} {selectedVariationCount === 1 ? 'variation' : 'variations'}
+              </span>
+              <span>{selectedNodes.length} moves</span>
+            </div>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1E2633]">
-            <div
-              className="h-full rounded-full bg-teal-400 transition-all"
-              style={{ width: `${selectedPct}%` }}
-            />
-          </div>
-          <div className="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-slate-400">
-            <span>
-              {selectedVariationCount} {selectedVariationCount === 1 ? 'variation' : 'variations'}
-            </span>
-            <span>{selectedNodes.length} moves</span>
-          </div>
-        </div>
-      )}
-    </div>
+        ) : undefined
+      }
+    />
   );
 
   return (
@@ -745,24 +667,17 @@ export function App() {
           />
         ) : (
           <>
-            {/* Top Telemetry Bar (56px) */}
-            <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#1E2633] bg-[#0D1118] px-4 lg:px-6">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <h1 className="font-display text-sm font-bold uppercase tracking-wider text-slate-100">
-                    Chess Lab
-                  </h1>
-                  <span className="rounded border border-teal-500/30 bg-teal-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-400">
-                    FSRS v4
-                  </span>
-                  {!isOnline && (
-                    <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-                      Offline
-                    </span>
-                  )}
-                </div>
-
-                {section === 'openings' && selectedRepertoire && (
+            <TelemetryHeader
+              title="Chess Lab"
+              badge="FSRS v4"
+              isOnline={isOnline}
+              streak={streak}
+              dueCount={totalDue}
+              muted={muted}
+              onToggleMute={toggleMute}
+              onOpenShortcuts={() => setShowShortcuts(true)}
+              leftExtra={
+                section === 'openings' && selectedRepertoire ? (
                   <>
                     <span className="hidden h-4 w-px bg-[#1E2633] sm:inline-block" />
                     <h2 className="hidden truncate font-display text-sm font-semibold text-slate-100 sm:block">
@@ -795,23 +710,10 @@ export function App() {
                       Import PGN
                     </button>
                   </>
-                )}
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <div className="hidden items-center gap-1.5 font-mono text-xs tabular-nums md:flex">
-                  <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-amber-400">
-                    <Flame className="h-3.5 w-3.5" />
-                    <span className="text-[10px] uppercase tracking-wider text-slate-500">Streak</span>
-                    <span className="font-bold">{streak}d</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-teal-400">
-                    <span className="text-[10px] uppercase tracking-wider text-slate-500">Due</span>
-                    <span className="font-bold">{totalDue}</span>
-                  </div>
-                </div>
-
-                {section === 'openings' && selectedRepertoire && (
+                ) : undefined
+              }
+              rightExtra={
+                section === 'openings' && selectedRepertoire ? (
                   <div className="flex items-center gap-0.5 rounded-lg border border-[#1E2633] bg-[#11161F] p-0.5">
                     <button
                       type="button"
@@ -838,28 +740,9 @@ export function App() {
                       Learn
                     </button>
                   </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={toggleMute}
-                  className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
-                  title={muted ? 'Unmute sounds (M)' : 'Mute sounds (M)'}
-                  aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-                >
-                  {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowShortcuts(true)}
-                  className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
-                  title="Keyboard shortcuts (?)"
-                  aria-label="Keyboard shortcuts"
-                >
-                  <Keyboard className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </header>
+                ) : undefined
+              }
+            />
 
             <div className="flex-1 p-4 lg:p-5">
               {showWelcome && (

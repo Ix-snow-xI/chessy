@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { applyUciMove } from '../chess/positionKey';
 import type { EngineEvaluator } from '../engine/stockfishWorker';
 import type { PuzzleRecord } from '../validation/schemas';
 
@@ -59,24 +60,14 @@ async function evaluateAfterMove(
   uci: string,
   depth: number,
 ): Promise<number | null> {
-  const normalized = uci.trim().toLowerCase();
-  const from = normalized.slice(0, 2);
-  const to = normalized.slice(2, 4);
-  const promotion = normalized.slice(4, 5) || undefined;
+  const moved = applyUciMove(fen, uci);
+  if (!moved) return null;
 
-  let chess: Chess;
-  try {
-    chess = new Chess(fen);
-    const mv = chess.move({ from, to, promotion });
-    if (!mv) return null;
-  } catch {
-    return null;
-  }
-
+  const chess = new Chess(moved.fen);
   if (chess.isCheckmate()) return 10000;
   if (chess.isStalemate() || chess.isDraw()) return 0;
 
-  const afterLines = await engine.evaluate(chess.fen(), { depth, multiPv: 1 });
+  const afterLines = await engine.evaluate(moved.fen, { depth, multiPv: 1 });
   if (afterLines.length === 0) return null;
 
   // Opponent's score negated equals the mover's score after playing `uci`.

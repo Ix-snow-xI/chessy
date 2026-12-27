@@ -124,6 +124,34 @@ describe('validateAndNormalizePuzzlePack', () => {
     expect(badChess.errors[3]).toMatchObject({ puzzleNumber: 5, pageRef: 'p. 7' });
   });
 
+  it('rejects prompt side-to-move mismatch and illegal odd-ply alternates', () => {
+    const res = validateAndNormalizePuzzlePack({
+      title: 'Drift Check',
+      puzzles: [
+        {
+          number: 1,
+          fen: SCHOLARS_MATE_FEN,
+          prompt: 'Black to move and mate',
+          moves: [{ san: 'Qxf7#' }],
+        },
+        {
+          number: 2,
+          fen: MULTI_PLY_FEN,
+          moves: [
+            { san: 'Bxf7+' },
+            { san: 'Kxf7', altUcis: ['a1a8'] },
+            { san: 'Nxe5+' },
+          ],
+        },
+      ],
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.errors).toHaveLength(2);
+    expect(res.errors[0].reason).toMatch(/White \(w\)/);
+    expect(res.errors[1].reason).toMatch(/ply 2/i);
+  });
+
   it('fast-paths bundled packs with pre-populated UCIs while still validating imported packs', () => {
     const fixedNow = new Date('2026-01-01T00:00:00.000Z');
     const prePopulatedPack = {

@@ -1,12 +1,15 @@
 import { Chess } from 'chess.js';
-import { makeCardKey, positionKey } from '../chess/positionKey';
+import { applyUciMove, makeCardKey, positionKey } from '../chess/positionKey';
 import { isCardDue } from '../scheduler/fsrs';
 import {
+  PuzzlePackFilePuzzleSchema,
   PuzzlePackFileSchema,
   PuzzlePackSchema,
   PuzzleRecordSchema,
   type CardRecord,
+  type PuzzleMove,
   type PuzzlePack,
+  type PuzzlePackFilePuzzle,
   type PuzzleRecord,
 } from '../validation/schemas';
 
@@ -42,21 +45,6 @@ function slugifyId(input: string): string {
     .slice(0, 64);
 }
 
-function tryMoveUci(fen: string, uci: string): string | null {
-  const normalized = uci.trim().toLowerCase();
-  const from = normalized.slice(0, 2);
-  const to = normalized.slice(2, 4);
-  const promotion = normalized.slice(4, 5) || undefined;
-  const chess = new Chess(fen);
-  try {
-    const mv = chess.move({ from, to, promotion });
-    if (!mv) return null;
-    return `${mv.from}${mv.to}${mv.promotion ?? ''}`;
-  } catch {
-    return null;
-  }
-}
-
 function tryMoveSan(fen: string, san: string): string | null {
   const chess = new Chess(fen);
   try {
@@ -66,6 +54,193 @@ function tryMoveSan(fen: string, san: string): string | null {
   } catch {
     return null;
   }
+}
+
+function checkPromptSideToMove(prompt: string | undefined, turn: 'w' | 'b'): string | null {
+  if (!prompt) return null;
+  const mentionsWhite = /\bwhite to move\b/i.test(prompt);
+  const mentionsBlack = /\bblack to move\b/i.test(prompt);
+  if (mentionsWhite && !mentionsBlack && turn !== 'w') {
+    return 'Prompt states White to move, but FEN side-to-move is Black (b).';
+  }
+  if (mentionsBlack && !mentionsWhite && turn !== 'b') {
+    return 'Prompt states Black to move, but FEN side-to-move is White (w).';
+  }
+  return null;
+}
+
+type ValidatePuzzleLineResult =
+  | {
+      ok: true;
+      posKey: string;
+      sideToMove: 'w' | 'b';
+      solutionUcis: string[];
+      solutionSans: string[];
+      altUcisByPly: Record<string, string[]> | undefined;
+      normalizedMoves: PuzzleMove[];
+    }
+  | {
+      ok: false;
+      error: PuzzleValidationError;
+    };
+
+function validatePuzzleLine(
+  puzzle: PuzzlePackFilePuzzle,
+  puzzleNumber: number,
+): ValidatePuzzleLineResult {
+  const pageRef = puzzle.pageRef;
+  let chess: Chess;
+  let posKey: string;
+  try {
+    chess = new Chess(puzzle.fen);
+    posKey = positionKey(puzzle.fen);
+  } catch (err) {
+    return {
+      ok: false,
+      error: {
+        puzzleNumber,
+        pageRef,
+        reason: err instanceof Error ? `Invalid FEN: ${err.message}` : 'Invalid FEN.',
+      },
+    };
+  }
+
+  const sideToMove = chess.turn();
+  const sideMismatch = checkPromptSideToMove(puzzle.prompt, sideToMove);
+  if (sideMismatch) {
+    return { ok: false, error: { puzzleNumber, pageRef, reason: sideMismatch } };
+  }
+
+  const solutionUcis: string[] = [];
+  const solutionSans: string[] = [];
+  const altMap: Record<string, string[]> = {};
+  const normalizedMoves: PuzzleMove[] = [];
+
+  for (let ply = 0; ply < puzzle.moves.length; ply++) {
+    const moveSpec = puzzle.moves[ply];
+    const currentFen = chess.fen();
+
+    let mainMove;
+    try {
+      mainMove = chess.move(moveSpec.san);
+    } catch {
+      mainMove = null;
+    }
+
+    if (!mainMove) {
+      return {
+        ok: false,
+        error: {
+          puzzleNumber,
+          pageRef,
+          reason: `Illegal SAN move "${moveSpec.san}" at ply ${ply + 1}.`,
+        },
+      };
+    }
+
+    const mainUci = `${mainMove.from}${mainMove.to}${mainMove.promotion ?? ''}`;
+    if (moveSpec.uci && moveSpec.uci !== mainUci) {
+      return {
+        ok: false,
+        error: {
+          puzzleNumber,
+          pageRef,
+          reason: `Move UCI "${moveSpec.uci}" does not match SAN "${moveSpec.san}" (${mainUci}) at ply ${ply + 1}.`,
+        },
+      };
+    }
+
+    const plyAlts = new Set<string>();
+    for (const altUci of moveSpec.altUcis ?? []) {
+      const validAlt = applyUciMove(currentFen, altUci)?.uci ?? null;
+      if (!validAlt) {
+        return {
+          ok: false,
+          error: {
+            puzzleNumber,
+            pageRef,
+            reason: `Illegal alternate UCI move "${altUci}" at ply ${ply + 1}.`,
+          },
+        };
+      }
+      if (ply % 2 === 0 && validAlt !== mainUci) plyAlts.add(validAlt);
+    }
+
+    for (const altSan of moveSpec.altSans ?? []) {
+      const validAlt = tryMoveSan(currentFen, altSan);
+      if (!validAlt) {
+        return {
+          ok: false,
+          error: {
+            puzzleNumber,
+            pageRef,
+            reason: `Illegal alternate SAN move "${altSan}" at ply ${ply + 1}.`,
+          },
+        };
+      }
+      if (ply % 2 === 0 && validAlt !== mainUci) plyAlts.add(validAlt);
+    }
+
+    if (ply % 2 === 0 && plyAlts.size > 0) {
+      altMap[String(ply)] = Array.from(plyAlts);
+    }
+
+    solutionUcis.push(mainUci);
+    solutionSans.push(mainMove.san);
+    normalizedMoves.push({
+      ...moveSpec,
+      san: mainMove.san,
+      uci: moveSpec.uci ?? mainUci,
+    });
+  }
+
+  return {
+    ok: true,
+    posKey,
+    sideToMove,
+    solutionUcis,
+    solutionSans,
+    altUcisByPly: Object.keys(altMap).length > 0 ? altMap : undefined,
+    normalizedMoves,
+  };
+}
+
+/** Validates and normalizes a single raw puzzle candidate against the schema and chess.js rules. */
+export function validatePuzzleCandidate(
+  rawPuzzle: unknown,
+  fallbackNumber = 1,
+): { ok: true; puzzle: PuzzlePackFilePuzzle } | { ok: false; error: PuzzleValidationError } {
+  const rec = rawPuzzle && typeof rawPuzzle === 'object' ? (rawPuzzle as Record<string, unknown>) : null;
+  const puzzleNumber =
+    rec && typeof rec.number === 'number' && Number.isInteger(rec.number) && rec.number > 0
+      ? rec.number
+      : fallbackNumber;
+  const pageRef = rec && typeof rec.pageRef === 'string' ? rec.pageRef : undefined;
+
+  const parsed = PuzzlePackFilePuzzleSchema.safeParse(rawPuzzle);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    const subPath = firstIssue ? firstIssue.path.join('.') : '';
+    const msg = firstIssue ? firstIssue.message : 'Invalid puzzle schema';
+    return {
+      ok: false,
+      error: {
+        puzzleNumber,
+        pageRef,
+        reason: subPath ? `${subPath}: ${msg}` : msg,
+      },
+    };
+  }
+
+  const lineRes = validatePuzzleLine(parsed.data, parsed.data.number ?? puzzleNumber);
+  if (!lineRes.ok) return lineRes;
+  return {
+    ok: true,
+    puzzle: {
+      ...parsed.data,
+      moves: lineRes.normalizedMoves,
+    },
+  };
 }
 
 function extractRawPuzzleMeta(
@@ -162,104 +337,16 @@ export function validateAndNormalizePuzzlePack(
       solutionUcis = rawPuzzle.moves.map((m) => m.uci!);
       solutionSans = rawPuzzle.moves.map((m) => m.san);
     } else {
-      let chess: Chess;
-      try {
-        chess = new Chess(rawPuzzle.fen);
-        posKey = positionKey(rawPuzzle.fen);
-      } catch (err) {
-        errors.push({
-          puzzleNumber,
-          pageRef,
-          reason: err instanceof Error ? `Invalid FEN: ${err.message}` : 'Invalid FEN.',
-        });
+      const lineRes = validatePuzzleLine(rawPuzzle, puzzleNumber);
+      if (!lineRes.ok) {
+        errors.push(lineRes.error);
         continue;
       }
-
-      sideToMove = chess.turn();
-      solutionUcis = [];
-      solutionSans = [];
-      const altMap: Record<string, string[]> = {};
-      let puzzleFailed = false;
-
-      for (let ply = 0; ply < rawPuzzle.moves.length; ply++) {
-        const moveSpec = rawPuzzle.moves[ply];
-        const currentFen = chess.fen();
-
-        let mainMove;
-        try {
-          mainMove = chess.move(moveSpec.san);
-        } catch {
-          mainMove = null;
-        }
-
-        if (!mainMove) {
-          errors.push({
-            puzzleNumber,
-            pageRef,
-            reason: `Illegal SAN move "${moveSpec.san}" at ply ${ply + 1}.`,
-          });
-          puzzleFailed = true;
-          break;
-        }
-
-        const mainUci = `${mainMove.from}${mainMove.to}${mainMove.promotion ?? ''}`;
-        if (moveSpec.uci && moveSpec.uci !== mainUci) {
-          errors.push({
-            puzzleNumber,
-            pageRef,
-            reason: `Move UCI "${moveSpec.uci}" does not match SAN "${moveSpec.san}" (${mainUci}) at ply ${ply + 1}.`,
-          });
-          puzzleFailed = true;
-          break;
-        }
-
-        // Even plies (0, 2, 4...) belong to the solver; validate alternate winning moves.
-        if (ply % 2 === 0) {
-          const plyAlts = new Set<string>();
-
-          for (const altUci of moveSpec.altUcis ?? []) {
-            const validAlt = tryMoveUci(currentFen, altUci);
-            if (!validAlt) {
-              errors.push({
-                puzzleNumber,
-                pageRef,
-                reason: `Illegal alternate UCI move "${altUci}" at ply ${ply + 1}.`,
-              });
-              puzzleFailed = true;
-              break;
-            }
-            if (validAlt !== mainUci) plyAlts.add(validAlt);
-          }
-          if (puzzleFailed) break;
-
-          for (const altSan of moveSpec.altSans ?? []) {
-            const validAlt = tryMoveSan(currentFen, altSan);
-            if (!validAlt) {
-              errors.push({
-                puzzleNumber,
-                pageRef,
-                reason: `Illegal alternate SAN move "${altSan}" at ply ${ply + 1}.`,
-              });
-              puzzleFailed = true;
-              break;
-            }
-            if (validAlt !== mainUci) plyAlts.add(validAlt);
-          }
-          if (puzzleFailed) break;
-
-          if (plyAlts.size > 0) {
-            altMap[String(ply)] = Array.from(plyAlts);
-          }
-        }
-
-        solutionUcis.push(mainUci);
-        solutionSans.push(mainMove.san);
-      }
-
-      if (puzzleFailed) continue;
-      if (Object.keys(altMap).length > 0) {
-        altUcisByPly = altMap;
-      }
+      posKey = lineRes.posKey;
+      sideToMove = lineRes.sideToMove;
+      solutionUcis = lineRes.solutionUcis;
+      solutionSans = lineRes.solutionSans;
+      altUcisByPly = lineRes.altUcisByPly;
     }
 
     const chapter = rawPuzzle.chapter ?? 'General';

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chess } from 'chess.js';
 import {
   Search,
   Cpu,
@@ -11,10 +10,6 @@ import {
   AlertTriangle,
   Sparkles,
   FileText,
-  Flame,
-  Volume2,
-  VolumeX,
-  Keyboard,
 } from 'lucide-react';
 import type {
   Arrow,
@@ -24,7 +19,7 @@ import type {
   RepertoireNode,
   ReviewRating,
 } from '../../core/validation/schemas';
-import { positionKeyToFen } from '../../core/chess/positionKey';
+import { applyUciMove, positionKeyToFen } from '../../core/chess/positionKey';
 import { sanitizeGameUrl } from '../../core/validation/security';
 import { isCardDue } from '../../core/scheduler/fsrs';
 import {
@@ -46,6 +41,7 @@ import {
 } from '../../data/local/db';
 import { playSound } from '../../core/sound';
 import { ChessBoard } from '../../components/ChessBoard';
+import { TelemetryHeader } from '../../components/TelemetryHeader';
 
 interface MistakesViewProps {
   mistakeCards: CardRecord[];
@@ -384,16 +380,10 @@ export function MistakesView({
     if (!activeCard) return { drillFen: '', drillLastMove: undefined as [string, string] | undefined };
     const baseFen = positionKeyToFen(activeCard.positionKey);
     if (!pendingCard) return { drillFen: baseFen, drillLastMove: undefined };
-    try {
-      const chess = new Chess(baseFen);
-      const from = pendingCard.playedUci.slice(0, 2);
-      const to = pendingCard.playedUci.slice(2, 4);
-      const promotion = pendingCard.playedUci[4] as 'q' | 'r' | 'b' | 'n' | undefined;
-      chess.move({ from, to, promotion });
-      return { drillFen: chess.fen(), drillLastMove: [from, to] as [string, string] };
-    } catch {
-      return { drillFen: baseFen, drillLastMove: undefined };
-    }
+    const next = applyUciMove(baseFen, pendingCard.playedUci);
+    return next
+      ? { drillFen: next.fen, drillLastMove: next.lastMove }
+      : { drillFen: baseFen, drillLastMove: undefined };
   }, [activeCard, pendingCard]);
   const hintArrows: Arrow[] =
     activeCard && failedCurrent && !pendingCard
@@ -416,81 +406,42 @@ export function MistakesView({
   return (
     <div className="flex flex-1 flex-col">
       {/* Top Telemetry Bar (56px) */}
-      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#1E2633] bg-[#0D1118] px-4 py-2 lg:px-5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-sm font-bold uppercase tracking-wider text-slate-100">
-            Personal Mistake Loop
-          </h1>
-          <span className="rounded border border-teal-500/30 bg-teal-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-400">
-            Stockfish 19 WASM
-          </span>
-          {!isOnline && (
-            <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-              Offline
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-1.5 font-mono text-xs tabular-nums md:flex">
-            <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-amber-400">
-              <Flame className="h-3.5 w-3.5" />
-              <span className="text-[10px] uppercase tracking-wider text-slate-500">Streak</span>
-              <span className="font-bold">{streak}d</span>
-            </div>
-            <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-teal-400">
-              <span className="text-[10px] uppercase tracking-wider text-slate-500">Due</span>
-              <span className="font-bold">{dueCards.length}</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('drill')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              subTab === 'drill'
-                ? 'bg-teal-400 text-[#0A0D12] hover:bg-teal-300'
-                : 'border border-teal-500/50 bg-teal-500/15 text-teal-300 hover:bg-teal-500/25'
-            }`}
-          >
-            Drill Mistakes ({dueCards.length} due)
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('scan')}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-              subTab === 'scan'
-                ? 'border-teal-500/60 bg-[#151B26] text-teal-300'
-                : 'border-[#1E2633] bg-[#11161F] text-slate-200 hover:border-teal-500/40 hover:bg-[#151B26]'
-            }`}
-          >
-            Scan Games
-          </button>
-
-          {onToggleMute && (
+      <TelemetryHeader
+        title="Personal Mistake Loop"
+        badge="Stockfish 19 WASM"
+        isOnline={isOnline}
+        streak={streak}
+        dueCount={dueCards.length}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onOpenShortcuts={onOpenShortcuts}
+        rightExtra={
+          <>
             <button
               type="button"
-              onClick={onToggleMute}
-              className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
-              title={muted ? 'Unmute sounds (M)' : 'Mute sounds (M)'}
-              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+              onClick={() => setSubTab('drill')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                subTab === 'drill'
+                  ? 'bg-teal-400 text-[#0A0D12] hover:bg-teal-300'
+                  : 'border border-teal-500/50 bg-teal-500/15 text-teal-300 hover:bg-teal-500/25'
+              }`}
             >
-              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              Drill Mistakes ({dueCards.length} due)
             </button>
-          )}
-          {onOpenShortcuts && (
             <button
               type="button"
-              onClick={onOpenShortcuts}
-              className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
-              title="Keyboard shortcuts (?)"
-              aria-label="Keyboard shortcuts"
+              onClick={() => setSubTab('scan')}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                subTab === 'scan'
+                  ? 'border-teal-500/60 bg-[#151B26] text-teal-300'
+                  : 'border-[#1E2633] bg-[#11161F] text-slate-200 hover:border-teal-500/40 hover:bg-[#151B26]'
+              }`}
             >
-              <Keyboard className="h-3.5 w-3.5" />
+              Scan Games
             </button>
-          )}
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <div className="flex-1 p-4 lg:p-5">
         {subTab === 'scan' ? (

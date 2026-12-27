@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { positionKey } from '../chess/positionKey';
+import { applyUciMove, positionKey } from '../chess/positionKey';
 import type { ImportedGame } from '../games/gameFetcher';
 import { assertSafeUciFen } from '../validation/security';
 
@@ -200,33 +200,18 @@ export class StockfishWorkerEngine implements EngineEvaluator {
 }
 
 function uciToSan(fen: string, uci: string): string {
-  try {
-    const chess = new Chess(fen);
-    const from = uci.slice(0, 2);
-    const to = uci.slice(2, 4);
-    const promotion = uci.slice(4, 5) || undefined;
-    const mv = chess.move({ from, to, promotion });
-    return mv ? mv.san : uci;
-  } catch {
-    return uci;
-  }
+  return applyUciMove(fen, uci)?.san ?? uci;
 }
 
 function pvToSanLine(fen: string, ucis: string[] | undefined, maxPlies = 4): string {
   if (!ucis || ucis.length === 0) return '';
-  const chess = new Chess(fen);
+  let currentFen = fen;
   const sans: string[] = [];
   for (const uci of ucis.slice(0, maxPlies)) {
-    const from = uci.slice(0, 2);
-    const to = uci.slice(2, 4);
-    const promotion = uci.slice(4, 5) || undefined;
-    try {
-      const mv = chess.move({ from, to, promotion });
-      if (!mv) break;
-      sans.push(mv.san);
-    } catch {
-      break;
-    }
+    const moved = applyUciMove(currentFen, uci);
+    if (!moved) break;
+    sans.push(moved.san);
+    currentFen = moved.fen;
   }
   return sans.join(' ');
 }

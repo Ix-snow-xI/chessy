@@ -34,6 +34,34 @@ export function positionKeyToFen(key: string): string {
   return `${key} 0 1`;
 }
 
+export interface AppliedUciMove {
+  fen: string;
+  uci: string;
+  san: string;
+  lastMove: [string, string];
+}
+
+/** Applies a UCI move to a FEN string, returning the resulting FEN, normalized UCI, SAN, and squares, or null if illegal. */
+export function applyUciMove(fen: string, uci: string): AppliedUciMove | null {
+  const normalized = uci.trim().toLowerCase();
+  const from = normalized.slice(0, 2);
+  const to = normalized.slice(2, 4);
+  const promotion = normalized.slice(4, 5) || undefined;
+  try {
+    const chess = new Chess(fen);
+    const mv = chess.move({ from, to, promotion });
+    if (!mv) return null;
+    return {
+      fen: chess.fen(),
+      uci: `${mv.from}${mv.to}${mv.promotion ?? ''}`,
+      san: mv.san,
+      lastMove: [mv.from, mv.to],
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function makeCardKey(
   cardKind: CardKind,
   beforePositionKey: string,

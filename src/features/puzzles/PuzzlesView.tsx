@@ -15,21 +15,18 @@ import {
   Check,
   CheckCircle2,
   Eye,
-  Flame,
-  Keyboard,
   Lightbulb,
   Loader2,
-  Plus,
   Puzzle,
   Sparkles,
   Trash2,
   Upload,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { ChessBoard } from '../../components/ChessBoard';
+import { RepertoireQueue } from '../../components/RepertoireQueue';
+import { TelemetryHeader } from '../../components/TelemetryHeader';
 import type { getRepertoireStats } from '../../core/chess/drillPlanner';
-import { positionKey } from '../../core/chess/positionKey';
+import { applyUciMove, positionKey } from '../../core/chess/positionKey';
 import { StockfishWorkerEngine } from '../../core/engine/stockfishWorker';
 import { makePuzzleCardKey, selectDuePuzzles } from '../../core/puzzles/puzzlePack';
 import {
@@ -85,24 +82,6 @@ interface PostSolveState {
   selectedRating: ReviewRating;
   committed: boolean;
   alternateResult?: { playedSan: string; fen: string; lastMove: [string, string] };
-}
-
-function applyUciMove(
-  fen: string,
-  uci: string,
-): { fen: string; lastMove: [string, string] } | null {
-  const normalized = uci.trim().toLowerCase();
-  const from = normalized.slice(0, 2);
-  const to = normalized.slice(2, 4);
-  const promotion = normalized.slice(4, 5) || undefined;
-  try {
-    const chess = new Chess(fen);
-    const mv = chess.move({ from, to, promotion });
-    if (!mv) return null;
-    return { fen: chess.fen(), lastMove: [mv.from, mv.to] };
-  } catch {
-    return null;
-  }
 }
 
 function buildSolutionPositions(
@@ -850,83 +829,64 @@ export function PuzzlesView({
 
   return (
     <div className="flex flex-1 flex-col">
-      {/* Top Telemetry Bar (56px) */}
-      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#1E2633] bg-[#0D1118] px-4 py-2 lg:px-5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2">
-            <h1 className="font-display text-sm font-bold uppercase tracking-wider text-slate-100">
-              Chess Lab
-            </h1>
-            <span className="rounded border border-teal-500/30 bg-teal-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-400">
-              FSRS
-            </span>
-            {!isOnline && (
-              <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-                Offline
-              </span>
+      <TelemetryHeader
+        title="Chess Lab"
+        badge="FSRS"
+        isOnline={isOnline}
+        streak={streak}
+        dueCount={totalDue}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onOpenShortcuts={onOpenShortcuts}
+        leftExtra={
+          <>
+            <span className="hidden h-4 w-px bg-[#1E2633] sm:inline-block" />
+
+            {packs.length > 0 && (
+              <select
+                aria-label="Puzzle pack"
+                value={selectedPackId ?? ''}
+                onChange={(e) => void handleSelectPack(e.target.value)}
+                className="rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-medium text-slate-100 focus:border-teal-400 focus:outline-none"
+              >
+                {packs.map((pack) => (
+                  <option key={pack.id} value={pack.id}>
+                    {pack.title} ({pack.puzzleCount})
+                  </option>
+                ))}
+              </select>
             )}
-          </div>
 
-          <span className="hidden h-4 w-px bg-[#1E2633] sm:inline-block" />
-
-          {packs.length > 0 && (
-            <select
-              aria-label="Puzzle pack"
-              value={selectedPackId ?? ''}
-              onChange={(e) => void handleSelectPack(e.target.value)}
-              className="rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-medium text-slate-100 focus:border-teal-400 focus:outline-none"
-            >
-              {packs.map((pack) => (
-                <option key={pack.id} value={pack.id}>
-                  {pack.title} ({pack.puzzleCount})
-                </option>
-              ))}
-            </select>
-          )}
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-teal-500/50 hover:bg-[#151B26]"
-          >
-            <Upload className="h-3.5 w-3.5 text-teal-400" />
-            Import JSON
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json"
-            onChange={(e) => void handleImportPack(e)}
-            className="hidden"
-          />
-
-          {selectedPack && (
             <button
               type="button"
-              onClick={() => void handleDeletePack()}
-              className="flex items-center gap-1 rounded-lg border border-[#1E2633] bg-[#11161F] px-2 py-1 text-xs font-medium text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
-              title="Delete Pack"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1.5 rounded-lg border border-[#1E2633] bg-[#11161F] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-teal-500/50 hover:bg-[#151B26]"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
+              <Upload className="h-3.5 w-3.5 text-teal-400" />
+              Import JSON
             </button>
-          )}
-        </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json"
+              onChange={(e) => void handleImportPack(e)}
+              className="hidden"
+            />
 
-        {/* Right: STREAK, DUE, Segmented Mode Toggle, Mute & Shortcuts */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-1.5 font-mono text-xs tabular-nums md:flex">
-            <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-amber-400">
-              <Flame className="h-3.5 w-3.5" />
-              <span className="text-[10px] uppercase tracking-wider text-slate-500">Streak</span>
-              <span className="font-bold">{streak}d</span>
-            </div>
-            <div className="flex items-center gap-1.5 rounded border border-[#1E2633] bg-[#11161F] px-2 py-1 text-teal-400">
-              <span className="text-[10px] uppercase tracking-wider text-slate-500">Due</span>
-              <span className="font-bold">{totalDue}</span>
-            </div>
-          </div>
-
+            {selectedPack && (
+              <button
+                type="button"
+                onClick={() => void handleDeletePack()}
+                className="flex items-center gap-1 rounded-lg border border-[#1E2633] bg-[#11161F] px-2 py-1 text-xs font-medium text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
+                title="Delete Pack"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            )}
+          </>
+        }
+        rightExtra={
           <div className="flex items-center gap-0.5 rounded-lg border border-[#1E2633] bg-[#11161F] p-0.5">
             <button
               type="button"
@@ -962,31 +922,8 @@ export function PuzzlesView({
               </span>
             </button>
           </div>
-
-          {onToggleMute && (
-            <button
-              type="button"
-              onClick={onToggleMute}
-              className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
-              title={muted ? 'Unmute sounds (M)' : 'Mute sounds (M)'}
-              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-            >
-              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-            </button>
-          )}
-          {onOpenShortcuts && (
-            <button
-              type="button"
-              onClick={onOpenShortcuts}
-              className="rounded-lg border border-[#1E2633] bg-[#11161F] p-1.5 text-slate-400 hover:border-slate-700 hover:text-slate-100"
-              title="Keyboard shortcuts (?)"
-              aria-label="Keyboard shortcuts"
-            >
-              <Keyboard className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </header>
+        }
+      />
 
       <div className="flex-1 p-4 lg:p-5">
         {banner && (
@@ -1014,98 +951,17 @@ export function PuzzlesView({
           <div className="space-y-4">
             {/* Repertoire Queue */}
             <section className="rounded-lg border border-[#1E2633] bg-[#11161F] p-3">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Repertoire Queue
-                </span>
-                {onOpenImport && (
-                  <button
-                    type="button"
-                    onClick={onOpenImport}
-                    className="inline-flex items-center gap-1 rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 text-[11px] font-medium text-teal-400 hover:border-teal-500/50"
-                  >
-                    <Plus className="h-3 w-3" />
-                    Import
-                  </button>
-                )}
-              </div>
-
-              {repertoires.length === 0 ? (
-                <div className="rounded border border-dashed border-[#1E2633] bg-[#0D1118] px-2.5 py-3 text-center text-xs text-slate-500">
-                  No openings yet.
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {repertoires.map((rep) => {
-                    const stats = statsByRepertoire?.get(rep.id);
-                    const upToDate = stats ? stats.totalCards - stats.dueCards : 0;
-                    const pct =
-                      stats && stats.totalCards > 0
-                        ? Math.round((upToDate / stats.totalCards) * 100)
-                        : 0;
-                    const isSelected = rep.id === selectedRepertoireId;
-
-                    return (
-                      <div
-                        key={rep.id}
-                        onClick={() => onSelectRepertoire?.(rep.id)}
-                        className={`group cursor-pointer rounded-md border p-2.5 transition ${
-                          isSelected
-                            ? 'border-teal-500/40 bg-[#151B26]'
-                            : 'border-[#1E2633] bg-[#0D1118] hover:border-slate-700 hover:bg-[#151B26]/80'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span
-                              className={`inline-block h-2 w-2 shrink-0 rounded-full border ${
-                                rep.color === 'w'
-                                  ? 'border-slate-300 bg-slate-100'
-                                  : 'border-slate-600 bg-slate-950'
-                              }`}
-                            />
-                            <span className="truncate text-xs font-semibold text-slate-100">
-                              {rep.title}
-                            </span>
-                          </div>
-                          {onDeleteRepertoire && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDeleteRepertoire(rep.id);
-                              }}
-                              className="rounded p-0.5 text-slate-600 opacity-0 hover:text-rose-400 group-hover:opacity-100"
-                              title="Delete opening"
-                              aria-label="Delete opening"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          )}
-                        </div>
-                        {stats && (
-                          <div className="mt-1.5">
-                            <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
-                              <span className="text-slate-400">
-                                {upToDate}/{stats.totalCards} up to date
-                              </span>
-                              <span className={stats.dueCards > 0 ? 'font-semibold text-teal-400' : 'text-slate-500'}>
-                                {stats.dueCards} due
-                              </span>
-                            </div>
-                            <div className="h-1 w-full overflow-hidden rounded-full bg-[#1E2633]">
-                              <div
-                                className="h-full rounded-full bg-teal-400 transition-all"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <RepertoireQueue
+                title="Repertoire Queue"
+                repertoires={repertoires}
+                statsByRepertoire={statsByRepertoire}
+                selectedId={selectedRepertoireId ?? null}
+                onSelect={onSelectRepertoire}
+                onDelete={onDeleteRepertoire}
+                onImport={onOpenImport}
+                emptyText="No openings yet."
+                compact
+              />
             </section>
 
             {/* Pack Progress & Filters */}
