@@ -34,7 +34,7 @@ import { makePuzzleCardKey } from './core/puzzles/puzzlePack';
 import { isCardDue } from './core/scheduler/fsrs';
 import { isSoundMuted, setSoundMuted } from './core/sound';
 import { MAX_BACKUP_BYTES } from './core/validation/security';
-import type { CardRecord, RepertoireNode } from './core/validation/schemas';
+import type { CardRecord, PuzzleRecord, RepertoireNode } from './core/validation/schemas';
 import { DrillView } from './features/openings/DrillView';
 import { LessonView } from './features/openings/LessonView';
 import { ImportPgnModal } from './features/openings/ImportPgnModal';
@@ -166,7 +166,6 @@ export function App() {
   );
   const allNodes = useLiveQuery(() => db.nodes.toArray(), [], []);
   const allCards = useLiveQuery(() => db.cards.toArray(), [], []);
-  const allPuzzles = useLiveQuery(() => db.puzzles.toArray(), [], []);
   const streakMeta = useLiveQuery(() => db.meta.get('streak'), [], undefined);
 
   useEffect(() => {
@@ -226,17 +225,41 @@ export function App() {
     return mistakeCards.filter((c) => isCardDue(c, now)).length;
   }, [mistakeCards]);
 
-  const activePuzzleKeys = useMemo(
-    () => new Set(allPuzzles.map((p) => makePuzzleCardKey(p))),
-    [allPuzzles],
+  const puzzleCards = useMemo(
+    () => allCards.filter((c) => c.cardKind === 'puzzle'),
+    [allCards],
   );
 
-  const duePuzzles = useMemo(() => {
+  const duePuzzleCards = useMemo(() => {
     const now = new Date();
-    return allCards.filter(
-      (c) => c.cardKind === 'puzzle' && activePuzzleKeys.has(c.cardKey) && isCardDue(c, now),
-    ).length;
-  }, [allCards, activePuzzleKeys]);
+    return puzzleCards.filter((c) => isCardDue(c, now));
+  }, [puzzleCards]);
+
+  const duePuzzlePosKeys = useMemo(
+    () => Array.from(new Set(duePuzzleCards.map((c) => c.positionKey))),
+    [duePuzzleCards],
+  );
+
+  const duePuzzlePosKeysDep = duePuzzlePosKeys.join('\0');
+
+  const matchingDuePuzzles = useLiveQuery(
+    () =>
+      duePuzzlePosKeys.length > 0
+        ? db.puzzles.where('positionKey').anyOf(duePuzzlePosKeys).toArray()
+        : Promise.resolve([] as PuzzleRecord[]),
+    [duePuzzlePosKeysDep],
+    [],
+  );
+
+  const activeDuePuzzleKeys = useMemo(
+    () => new Set(matchingDuePuzzles.map((p) => makePuzzleCardKey(p))),
+    [matchingDuePuzzles],
+  );
+
+  const duePuzzles = useMemo(
+    () => duePuzzleCards.filter((c) => activeDuePuzzleKeys.has(c.cardKey)).length,
+    [duePuzzleCards, activeDuePuzzleKeys],
+  );
 
   const totalDue = useMemo(() => {
     let sum = dueMistakes + duePuzzles;
@@ -688,6 +711,7 @@ export function App() {
             repertoires={repertoires}
             statsByRepertoire={statsByRepertoire}
             selectedRepertoireId={selectedId}
+            puzzleCards={puzzleCards}
             onSelectRepertoire={(repId) => {
               setSelectedId(repId);
               setSection('openings');

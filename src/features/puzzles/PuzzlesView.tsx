@@ -148,6 +148,7 @@ export interface PuzzlesViewProps {
   repertoires?: Repertoire[];
   statsByRepertoire?: Map<string, ReturnType<typeof getRepertoireStats>>;
   selectedRepertoireId?: string | null;
+  puzzleCards?: CardRecord[];
   onSelectRepertoire?: (repertoireId: string) => void;
   onDeleteRepertoire?: (repertoireId: string) => void;
   onOpenImport?: () => void;
@@ -164,6 +165,7 @@ export function PuzzlesView({
   repertoires = [],
   statsByRepertoire,
   selectedRepertoireId = null,
+  puzzleCards: puzzleCardsProp,
   onSelectRepertoire,
   onDeleteRepertoire,
   onOpenImport,
@@ -186,14 +188,25 @@ export function PuzzlesView({
       }),
     [rawPacks],
   );
-  const allPuzzles = useLiveQuery(() => db.puzzles.toArray(), [], []);
-  const puzzleCards = useLiveQuery(
-    () => db.cards.where('cardKind').equals('puzzle').toArray(),
-    [],
+  const [selectedPackId, setSelectedPackId] = useState<string | null>(null);
+  const packPuzzles = useLiveQuery(
+    () =>
+      selectedPackId
+        ? db.puzzles.where('packId').equals(selectedPackId).sortBy('number')
+        : Promise.resolve([] as PuzzleRecord[]),
+    [selectedPackId],
     [],
   );
+  const queriedPuzzleCards = useLiveQuery(
+    () =>
+      puzzleCardsProp
+        ? Promise.resolve(puzzleCardsProp)
+        : db.cards.where('cardKind').equals('puzzle').toArray(),
+    [puzzleCardsProp],
+    [],
+  );
+  const puzzleCards = puzzleCardsProp ?? queriedPuzzleCards;
 
-  const [selectedPackId, setSelectedPackId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<PuzzleViewMode>('book');
   const [chapterFilter, setChapterFilter] = useState<string>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
@@ -246,13 +259,6 @@ export function PuzzlesView({
     for (const c of puzzleCards) map.set(c.cardKey, c);
     return map;
   }, [puzzleCards]);
-
-  const packPuzzles = useMemo(() => {
-    if (!selectedPackId) return [];
-    return allPuzzles
-      .filter((p) => p.packId === selectedPackId)
-      .sort((a, b) => a.number - b.number);
-  }, [allPuzzles, selectedPackId]);
 
   const chapters = useMemo(() => {
     const list = new Set<string>(selectedPack?.chapters ?? []);

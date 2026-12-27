@@ -130,17 +130,18 @@ export interface ImportRepertoireOutput {
   warnings: string[];
 }
 
-export async function importRepertoireFromPgn(params: {
-  id?: string;
-  title: string;
-  color: BoardColor;
-  pgn: string;
-  description?: string;
-  source?: 'bundled' | 'imported' | 'custom';
-  exercisesBySanPly?: Record<string, RepertoireNode['exercise']>;
-}): Promise<ImportRepertoireOutput> {
-  const now = new Date();
-  const iso = now.toISOString();
+function prepareRepertoireImport(
+  params: {
+    id?: string;
+    title: string;
+    color: BoardColor;
+    pgn: string;
+    description?: string;
+    source?: 'bundled' | 'imported' | 'custom';
+    exercisesBySanPly?: Record<string, RepertoireNode['exercise']>;
+  },
+  iso: string,
+) {
   const id = params.id ?? `rep-${crypto.randomUUID().slice(0, 8)}`;
 
   const parsed = importPgnToNodes(params.pgn, id, params.color);
@@ -167,15 +168,36 @@ export async function importRepertoireFromPgn(params: {
     updatedAt: iso,
   };
 
+  return {
+    repertoire,
+    enrichedNodes,
+    conflicts: parsed.conflicts,
+    warnings: parsed.warnings,
+  };
+}
+
+export async function importRepertoireFromPgn(params: {
+  id?: string;
+  title: string;
+  color: BoardColor;
+  pgn: string;
+  description?: string;
+  source?: 'bundled' | 'imported' | 'custom';
+  exercisesBySanPly?: Record<string, RepertoireNode['exercise']>;
+}): Promise<ImportRepertoireOutput> {
+  const now = new Date();
+  const iso = now.toISOString();
+  const { repertoire, enrichedNodes, conflicts, warnings } = prepareRepertoireImport(params, iso);
+
   let newCardCount = 0;
 
   await db.transaction('rw', [db.repertoires, db.nodes, db.cards], async () => {
-    const existing = await db.repertoires.get(id);
+    const existing = await db.repertoires.get(repertoire.id);
     if (existing) {
       repertoire.createdAt = existing.createdAt;
     }
     await db.repertoires.put(repertoire);
-    await db.nodes.where('repertoireId').equals(id).delete();
+    await db.nodes.where('repertoireId').equals(repertoire.id).delete();
     await db.nodes.bulkPut(enrichedNodes);
 
     const existingKeys = new Set(await db.cards.toCollection().primaryKeys());
@@ -200,8 +222,8 @@ export async function importRepertoireFromPgn(params: {
     repertoire,
     nodeCount: enrichedNodes.length,
     newCardCount,
-    conflicts: parsed.conflicts,
-    warnings: parsed.warnings,
+    conflicts,
+    warnings,
   };
 }
 
@@ -248,19 +270,74 @@ export async function syncCatalogOpeningInRepertoire(
 export async function addCatalogOpeningsToRepertoire(
   openings: CatalogOpening[],
 ): Promise<{ added: ImportRepertoireOutput[]; skippedCount: number }> {
-  const existingKeys = new Set(await db.repertoires.toCollection().primaryKeys());
+  const now = new Date();
+  const iso = now.toISOString();
   const added: ImportRepertoireOutput[] = [];
   let skippedCount = 0;
 
-  for (const opening of openings) {
-    if (existingKeys.has(opening.id)) {
-      skippedCount += 1;
-      continue;
+  await db.transaction('rw', [db.repertoires, db.nodes, db.cards], async () => {
+    const existingRepIds = new Set(await db.repertoires.toCollection().primaryKeys());
+    const prepared: ReturnType<typeof prepareRepertoireImport>[] = [];
+
+    for (const opening of openings) {
+      if (existingRepIds.has(opening.id)) {
+        skippedCount += 1;
+        continue;
+      }
+      existingRepIds.add(opening.id);
+      prepared.push(
+        prepareRepertoireImport(
+          {
+            id: opening.id,
+            title: opening.title,
+            color: opening.color,
+            pgn: opening.pgn,
+            description: opening.description,
+            source: 'bundled',
+            exercisesBySanPly: opening.exercisesBySanPly,
+          },
+          iso,
+        ),
+      );
     }
-    const result = await addCatalogOpeningToRepertoire(opening);
-    existingKeys.add(opening.id);
-    added.push(result);
-  }
+
+    if (prepared.length === 0) return;
+
+    const existingCardKeys = new Set(await db.cards.toCollection().primaryKeys());
+    const seenNewCards = new Set<string>();
+    const allNodes: RepertoireNode[] = [];
+    const cardsToAdd: CardRecord[] = [];
+
+    for (const item of prepared) {
+      await db.repertoires.put(item.repertoire);
+      allNodes.push(...item.enrichedNodes);
+
+      let newCardCount = 0;
+      for (const node of item.enrichedNodes) {
+        if (!node.isUserMove) continue;
+        const key = makeCardKey('opening', node.parentPositionKey, node.uci);
+        if (existingCardKeys.has(key) || seenNewCards.has(key)) continue;
+        seenNewCards.add(key);
+        cardsToAdd.push(createNewCard('opening', node.parentPositionKey, node.uci, [node.uci], now));
+        newCardCount += 1;
+      }
+
+      added.push({
+        repertoire: item.repertoire,
+        nodeCount: item.enrichedNodes.length,
+        newCardCount,
+        conflicts: item.conflicts,
+        warnings: item.warnings,
+      });
+    }
+
+    if (allNodes.length > 0) {
+      await db.nodes.bulkPut(allNodes);
+    }
+    if (cardsToAdd.length > 0) {
+      await db.cards.bulkPut(cardsToAdd);
+    }
+  });
 
   return { added, skippedCount };
 }
@@ -374,16 +451,21 @@ export async function resolveRepertoireConflictsInDb(
     if (removedNodes.length > 0) {
       await db.nodes.bulkDelete(removedNodes.map((n) => n.id));
 
+      const removedUserNodes = removedNodes.filter((n) => n.isUserMove);
       const candidateCardKeys = new Set(
-        removedNodes
-          .filter((n) => n.isUserMove)
-          .map((n) => makeCardKey('opening', n.parentPositionKey, n.uci)),
+        removedUserNodes.map((n) => makeCardKey('opening', n.parentPositionKey, n.uci)),
       );
 
       if (candidateCardKeys.size > 0) {
-        const remainingNodes = await db.nodes.toArray();
+        const parentKeys = Array.from(
+          new Set(removedUserNodes.map((n) => n.parentPositionKey)),
+        );
+        const siblingNodes = await db.nodes
+          .where('parentPositionKey')
+          .anyOf(parentKeys)
+          .toArray();
         const referencedCardKeys = new Set(
-          remainingNodes
+          siblingNodes
             .filter((n) => n.isUserMove)
             .map((n) => makeCardKey('opening', n.parentPositionKey, n.uci)),
         );
@@ -415,18 +497,22 @@ export async function upsertMistakeCards(
   const now = new Date();
   let added = 0;
 
+  const deduped: { key: string; item: (typeof items)[number] }[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    const key = makeCardKey('mistake', item.positionKey, item.expectedUci);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push({ key, item });
+  }
+
   await db.transaction('rw', [db.cards], async () => {
-    const existingList = await db.cards.toArray();
-    const existingByKey = new Map(existingList.map((c) => [c.cardKey, c]));
+    const existingList = await db.cards.bulkGet(deduped.map((d) => d.key));
     const toPut: CardRecord[] = [];
-    const seen = new Set<string>();
 
-    for (const item of items) {
-      const key = makeCardKey('mistake', item.positionKey, item.expectedUci);
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      const existing = existingByKey.get(key);
+    for (let i = 0; i < deduped.length; i += 1) {
+      const { item } = deduped[i];
+      const existing = existingList[i];
       if (existing) {
         // Refresh metadata on re-scan (also heals cards whose sourceMeta was dropped before fix)
         toPut.push({ ...existing, sourceMeta: item.sourceMeta });

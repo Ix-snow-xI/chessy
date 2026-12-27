@@ -283,11 +283,14 @@ describe('catalog repertoire DB lifecycle', () => {
     expect(cardsMap.get(firstCardKey)?.stability).toBe(18.2);
   });
 
-  it('addCatalogOpeningsToRepertoire bulk adds new openings and skips already-added ones', async () => {
+  it('addCatalogOpeningsToRepertoire bulk adds new openings and skips already-added ones in a single transaction', async () => {
     const sample = OPENING_CATALOG.slice(0, 4);
     await addCatalogOpeningToRepertoire(sample[0]);
 
+    const txSpy = vi.spyOn(db, 'transaction');
+    txSpy.mockClear();
     const result = await addCatalogOpeningsToRepertoire(sample);
+    expect(txSpy).toHaveBeenCalledTimes(1);
     expect(result.skippedCount).toBe(1);
     expect(result.added).toHaveLength(3);
     expect(result.added.map((r) => r.repertoire.id)).toEqual(sample.slice(1).map((o) => o.id));

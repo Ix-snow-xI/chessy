@@ -7,7 +7,9 @@ import {
   importBackupJson,
   importPuzzlePackJson,
   recordPuzzleOutcome,
+  resolveRepertoireConflictsInDb,
   updateNodeContent,
+  upsertMistakeCards,
 } from '../../src/data/local/db';
 import { MAX_COMMENT_LENGTH, MAX_PUZZLE_PACK_BYTES } from '../../src/core/validation/security';
 
@@ -355,5 +357,128 @@ describe('puzzle DB helpers', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('upsertMistakeCards uses bulkGet without full-table scan and refreshes existing metadata', async () => {
+    const existingMeta = {
+      color: 'w' as const,
+      gameTitle: 'Game 1',
+      playedSan: 'd4',
+      bestSan: 'e4',
+      evalDropCp: 120,
+      kind: 'blunder' as const,
+      note: 'old',
+      moveNumber: 1,
+    };
+    const existingCard = {
+      cardKey: 'mistake:pos1:e2e4',
+      cardKind: 'mistake' as const,
+      positionKey: 'pos1',
+      expectedUci: 'e2e4',
+      acceptedUcis: ['e2e4'],
+      due: '2026-04-01T00:00:00.000Z',
+      stability: 1,
+      difficulty: 5,
+      elapsedDays: 0,
+      scheduledDays: 1,
+      reps: 1,
+      lapses: 0,
+      state: 2,
+      lastReview: '2026-03-31T00:00:00.000Z',
+      sourceMeta: existingMeta,
+    };
+    const bulkGet = vi
+      .spyOn(db.cards, 'bulkGet')
+      .mockResolvedValue([existingCard, undefined]);
+    const toArray = vi.spyOn(db.cards, 'toArray');
+    const bulkPut = vi.spyOn(db.cards, 'bulkPut').mockResolvedValue('mistake:pos2:d2d4');
+    vi.spyOn(db, 'transaction').mockImplementation((async (...args: unknown[]) => {
+      const fn = args[args.length - 1] as () => Promise<unknown>;
+      return fn();
+    }) as never);
+
+    const added = await upsertMistakeCards([
+      {
+        positionKey: 'pos1',
+        expectedUci: 'e2e4',
+        acceptedUcis: ['e2e4'],
+        sourceMeta: { ...existingMeta, note: 'new' },
+      },
+      {
+        positionKey: 'pos1',
+        expectedUci: 'e2e4',
+        acceptedUcis: ['e2e4'],
+        sourceMeta: existingMeta,
+      },
+      {
+        positionKey: 'pos2',
+        expectedUci: 'd2d4',
+        acceptedUcis: ['d2d4'],
+        sourceMeta: { ...existingMeta, gameTitle: 'Game 2' },
+      },
+    ]);
+
+    expect(added).toBe(1);
+    expect(toArray).not.toHaveBeenCalled();
+    expect(bulkGet).toHaveBeenCalledWith(['mistake:pos1:e2e4', 'mistake:pos2:d2d4']);
+    expect(bulkPut).toHaveBeenCalledTimes(1);
+    const written = bulkPut.mock.calls[0][0];
+    expect(written).toHaveLength(2);
+    expect(written[0].sourceMeta?.note).toBe('new');
+    expect(written[1].cardKey).toBe('mistake:pos2:d2d4');
+  });
+
+  it('resolveRepertoireConflictsInDb queries sibling nodes by parentPositionKey index', async () => {
+    const baseNode = {
+      id: 'n1',
+      repertoireId: 'rep-1',
+      parentId: null,
+      parentPositionKey: 'start',
+      positionKey: 'after-e4',
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      san: 'e4',
+      uci: 'e2e4',
+      ply: 1,
+      isUserMove: true,
+      comment: '',
+      arrows: [],
+      highlights: [],
+    };
+    const conflictNode = {
+      ...baseNode,
+      id: 'n2',
+      positionKey: 'after-d4',
+      san: 'd4',
+      uci: 'd2d4',
+    };
+    const otherRepNode = {
+      ...baseNode,
+      id: 'n-other',
+      repertoireId: 'rep-2',
+    };
+
+    const anyOfToArray = vi.fn().mockResolvedValue([baseNode, otherRepNode]);
+    const anyOf = vi.fn().mockReturnValue({ toArray: anyOfToArray });
+    const repToArray = vi.fn().mockResolvedValue([baseNode, conflictNode]);
+    const whereSpy = vi.spyOn(db.nodes, 'where').mockImplementation(((idx: string) => {
+      if (idx === 'repertoireId') return { equals: () => ({ toArray: repToArray }) };
+      if (idx === 'parentPositionKey') return { anyOf };
+      throw new Error(`Unexpected index: ${idx}`);
+    }) as never);
+    const toArraySpy = vi.spyOn(db.nodes, 'toArray');
+    const bulkDeleteNodes = vi.spyOn(db.nodes, 'bulkDelete').mockResolvedValue(undefined);
+    const bulkDeleteCards = vi.spyOn(db.cards, 'bulkDelete').mockResolvedValue(undefined);
+    vi.spyOn(db, 'transaction').mockImplementation((async (...args: unknown[]) => {
+      const fn = args[args.length - 1] as () => Promise<unknown>;
+      return fn();
+    }) as never);
+
+    const result = await resolveRepertoireConflictsInDb('rep-1', { start: 'e2e4' });
+    expect(result.removedNodeCount).toBe(1);
+    expect(toArraySpy).not.toHaveBeenCalled();
+    expect(whereSpy).toHaveBeenCalledWith('parentPositionKey');
+    expect(anyOf).toHaveBeenCalledWith(['start']);
+    expect(bulkDeleteNodes).toHaveBeenCalledWith(['n2']);
+    expect(bulkDeleteCards).toHaveBeenCalledWith(['opening:start:d2d4']);
   });
 });
