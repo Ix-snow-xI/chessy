@@ -125,6 +125,15 @@ export function pickNextDrillLine(
   const anchor = dueNodes[0];
   const prefix = getPathToNode(nodesById, anchor.id);
 
+  const hasDueInSubtree = new Set<string>();
+  for (const dueNode of dueNodes) {
+    let cur: RepertoireNode | undefined = dueNode;
+    while (cur && !hasDueInSubtree.has(cur.id)) {
+      hasDueInSubtree.add(cur.id);
+      cur = cur.parentId ? nodesById.get(cur.parentId) : undefined;
+    }
+  }
+
   // Extend forward from anchor along children that contain due cards (preferring due branches)
   const line = [...prefix];
   let cursor = anchor;
@@ -132,7 +141,7 @@ export function pickNextDrillLine(
     const children = childrenByParent.get(cursor.id);
     if (!children || children.length === 0) break;
 
-    const dueChild = children.find((c) => isNodeDue(c));
+    const dueChild = children.find((c) => hasDueInSubtree.has(c.id));
     const next = dueChild ?? children[0];
     line.push(next);
     cursor = next;

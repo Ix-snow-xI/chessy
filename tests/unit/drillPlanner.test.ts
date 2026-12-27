@@ -102,4 +102,24 @@ describe('drillPlanner', () => {
     cards.set(nodeCardKey(sidelineLeaf), scheduleReview(ng5Card, 3, now));
     expect(pickNextDrillLineForVariation(line, cards, now)).toBeNull();
   });
+
+  it('follows due opponent sidelines after a due anchor move', () => {
+    const now = new Date('2026-01-01T12:00:00.000Z');
+    const cards = new Map<string, CardRecord>();
+    for (const n of nodes) {
+      if (!n.isUserMove) continue;
+      let c = createNewCard('opening', n.parentPositionKey, n.uci, [n.uci], now);
+      // Leave anchor e4 and sideline Ng5 due; mark Nf3 and Bc4 as scheduled into future
+      if (n.san !== 'e4' && n.san !== 'Ng5') {
+        c = scheduleReview(c, 3, now);
+      }
+      cards.set(nodeCardKey(n), c);
+    }
+
+    const plan = pickNextDrillLine(nodes, cards, now);
+    expect(plan).not.toBeNull();
+    expect(plan!.line.map((n) => n.san)).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5']);
+    expect(plan!.firstDueIndex).toBe(0);
+    expect(plan!.dueNodeIds.size).toBe(2);
+  });
 });
