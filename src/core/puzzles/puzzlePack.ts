@@ -134,102 +134,133 @@ export function validateAndNormalizePuzzlePack(
     const puzzleNumber = rawPuzzle.number ?? i + 1;
     const pageRef = rawPuzzle.pageRef;
 
-    let chess: Chess;
     let posKey: string;
-    try {
-      chess = new Chess(rawPuzzle.fen);
-      posKey = positionKey(rawPuzzle.fen);
-    } catch (err) {
-      errors.push({
-        puzzleNumber,
-        pageRef,
-        reason: err instanceof Error ? `Invalid FEN: ${err.message}` : 'Invalid FEN.',
-      });
-      continue;
-    }
+    let sideToMove: 'w' | 'b';
+    let solutionUcis: string[];
+    let solutionSans: string[];
+    let altUcisByPly: Record<string, string[]> | undefined;
 
-    const sideToMove = chess.turn();
-    const solutionUcis: string[] = [];
-    const solutionSans: string[] = [];
-    const altUcisByPly: Record<string, string[]> = {};
-    let puzzleFailed = false;
+    // Bundled packs are build-verified by scripts/verify.sh; skip chess.js move replay when UCIs are pre-populated.
+    const canFastPath =
+      source === 'bundled' &&
+      rawPuzzle.moves.every(
+        (m) => m.uci !== undefined && !m.altSans?.length && !m.altUcis?.length,
+      );
 
-    for (let ply = 0; ply < rawPuzzle.moves.length; ply++) {
-      const moveSpec = rawPuzzle.moves[ply];
-      const currentFen = chess.fen();
-
-      let mainMove;
+    if (canFastPath) {
       try {
-        mainMove = chess.move(moveSpec.san);
-      } catch {
-        mainMove = null;
-      }
-
-      if (!mainMove) {
+        posKey = positionKey(rawPuzzle.fen);
+      } catch (err) {
         errors.push({
           puzzleNumber,
           pageRef,
-          reason: `Illegal SAN move "${moveSpec.san}" at ply ${ply + 1}.`,
+          reason: err instanceof Error ? `Invalid FEN: ${err.message}` : 'Invalid FEN.',
         });
-        puzzleFailed = true;
-        break;
+        continue;
       }
-
-      const mainUci = `${mainMove.from}${mainMove.to}${mainMove.promotion ?? ''}`;
-      if (moveSpec.uci && moveSpec.uci !== mainUci) {
+      sideToMove = posKey.split(' ')[1] as 'w' | 'b';
+      solutionUcis = rawPuzzle.moves.map((m) => m.uci!);
+      solutionSans = rawPuzzle.moves.map((m) => m.san);
+    } else {
+      let chess: Chess;
+      try {
+        chess = new Chess(rawPuzzle.fen);
+        posKey = positionKey(rawPuzzle.fen);
+      } catch (err) {
         errors.push({
           puzzleNumber,
           pageRef,
-          reason: `Move UCI "${moveSpec.uci}" does not match SAN "${moveSpec.san}" (${mainUci}) at ply ${ply + 1}.`,
+          reason: err instanceof Error ? `Invalid FEN: ${err.message}` : 'Invalid FEN.',
         });
-        puzzleFailed = true;
-        break;
+        continue;
       }
 
-      // Even plies (0, 2, 4...) belong to the solver; validate alternate winning moves.
-      if (ply % 2 === 0) {
-        const plyAlts = new Set<string>();
+      sideToMove = chess.turn();
+      solutionUcis = [];
+      solutionSans = [];
+      const altMap: Record<string, string[]> = {};
+      let puzzleFailed = false;
 
-        for (const altUci of moveSpec.altUcis ?? []) {
-          const validAlt = tryMoveUci(currentFen, altUci);
-          if (!validAlt) {
-            errors.push({
-              puzzleNumber,
-              pageRef,
-              reason: `Illegal alternate UCI move "${altUci}" at ply ${ply + 1}.`,
-            });
-            puzzleFailed = true;
-            break;
+      for (let ply = 0; ply < rawPuzzle.moves.length; ply++) {
+        const moveSpec = rawPuzzle.moves[ply];
+        const currentFen = chess.fen();
+
+        let mainMove;
+        try {
+          mainMove = chess.move(moveSpec.san);
+        } catch {
+          mainMove = null;
+        }
+
+        if (!mainMove) {
+          errors.push({
+            puzzleNumber,
+            pageRef,
+            reason: `Illegal SAN move "${moveSpec.san}" at ply ${ply + 1}.`,
+          });
+          puzzleFailed = true;
+          break;
+        }
+
+        const mainUci = `${mainMove.from}${mainMove.to}${mainMove.promotion ?? ''}`;
+        if (moveSpec.uci && moveSpec.uci !== mainUci) {
+          errors.push({
+            puzzleNumber,
+            pageRef,
+            reason: `Move UCI "${moveSpec.uci}" does not match SAN "${moveSpec.san}" (${mainUci}) at ply ${ply + 1}.`,
+          });
+          puzzleFailed = true;
+          break;
+        }
+
+        // Even plies (0, 2, 4...) belong to the solver; validate alternate winning moves.
+        if (ply % 2 === 0) {
+          const plyAlts = new Set<string>();
+
+          for (const altUci of moveSpec.altUcis ?? []) {
+            const validAlt = tryMoveUci(currentFen, altUci);
+            if (!validAlt) {
+              errors.push({
+                puzzleNumber,
+                pageRef,
+                reason: `Illegal alternate UCI move "${altUci}" at ply ${ply + 1}.`,
+              });
+              puzzleFailed = true;
+              break;
+            }
+            if (validAlt !== mainUci) plyAlts.add(validAlt);
           }
-          if (validAlt !== mainUci) plyAlts.add(validAlt);
-        }
-        if (puzzleFailed) break;
+          if (puzzleFailed) break;
 
-        for (const altSan of moveSpec.altSans ?? []) {
-          const validAlt = tryMoveSan(currentFen, altSan);
-          if (!validAlt) {
-            errors.push({
-              puzzleNumber,
-              pageRef,
-              reason: `Illegal alternate SAN move "${altSan}" at ply ${ply + 1}.`,
-            });
-            puzzleFailed = true;
-            break;
+          for (const altSan of moveSpec.altSans ?? []) {
+            const validAlt = tryMoveSan(currentFen, altSan);
+            if (!validAlt) {
+              errors.push({
+                puzzleNumber,
+                pageRef,
+                reason: `Illegal alternate SAN move "${altSan}" at ply ${ply + 1}.`,
+              });
+              puzzleFailed = true;
+              break;
+            }
+            if (validAlt !== mainUci) plyAlts.add(validAlt);
           }
-          if (validAlt !== mainUci) plyAlts.add(validAlt);
-        }
-        if (puzzleFailed) break;
+          if (puzzleFailed) break;
 
-        if (plyAlts.size > 0) {
-          altUcisByPly[String(ply)] = Array.from(plyAlts);
+          if (plyAlts.size > 0) {
+            altMap[String(ply)] = Array.from(plyAlts);
+          }
         }
+
+        solutionUcis.push(mainUci);
+        solutionSans.push(mainMove.san);
       }
 
-      solutionUcis.push(mainUci);
-      solutionSans.push(mainMove.san);
+      if (puzzleFailed) continue;
+      if (Object.keys(altMap).length > 0) {
+        altUcisByPly = altMap;
+      }
     }
-
-    if (puzzleFailed) continue;
 
     const chapter = rawPuzzle.chapter ?? 'General';
     seenChapters.add(chapter);
@@ -240,7 +271,7 @@ export function validateAndNormalizePuzzlePack(
     }
     seenIds.add(puzzleId);
 
-    const recordCandidate = {
+    const recordCandidate: PuzzleRecord = {
       id: puzzleId,
       packId,
       number: puzzleNumber,
@@ -252,12 +283,17 @@ export function validateAndNormalizePuzzlePack(
       prompt: rawPuzzle.prompt ?? (sideToMove === 'w' ? 'White to move' : 'Black to move'),
       solutionUcis,
       solutionSans,
-      altUcisByPly: Object.keys(altUcisByPly).length > 0 ? altUcisByPly : undefined,
+      altUcisByPly,
       explanation: rawPuzzle.explanation,
       themes: rawPuzzle.themes,
       pageRef,
-      status: 'unsolved' as const,
+      status: 'unsolved',
     };
+
+    if (canFastPath && puzzleId.length <= 128 && packId.length >= 1 && packId.length <= 128) {
+      puzzles.push(recordCandidate);
+      continue;
+    }
 
     const validatedRecord = PuzzleRecordSchema.safeParse(recordCandidate);
     if (!validatedRecord.success) {

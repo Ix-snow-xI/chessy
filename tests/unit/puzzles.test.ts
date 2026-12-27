@@ -123,6 +123,54 @@ describe('validateAndNormalizePuzzlePack', () => {
     expect(badChess.errors[2]).toMatchObject({ puzzleNumber: 4, pageRef: 'p. 6' });
     expect(badChess.errors[3]).toMatchObject({ puzzleNumber: 5, pageRef: 'p. 7' });
   });
+
+  it('fast-paths bundled packs with pre-populated UCIs while still validating imported packs', () => {
+    const fixedNow = new Date('2026-01-01T00:00:00.000Z');
+    const prePopulatedPack = {
+      version: 1 as const,
+      id: 'pre-populated',
+      title: 'Pre-populated Pack',
+      puzzles: [
+        {
+          number: 1,
+          fen: MULTI_PLY_FEN,
+          moves: [
+            { san: 'Bxf7+', uci: 'c4f7' },
+            { san: 'Kxf7', uci: 'e8f7' },
+            { san: 'Nxe5+', uci: 'f3e5' },
+          ],
+        },
+      ],
+    };
+
+    const bundledResult = validateAndNormalizePuzzlePack(prePopulatedPack, {
+      source: 'bundled',
+      now: fixedNow,
+    });
+    const importedResult = validateAndNormalizePuzzlePack(prePopulatedPack, {
+      source: 'imported',
+      now: fixedNow,
+    });
+    expect(bundledResult.ok).toBe(true);
+    expect(importedResult.ok).toBe(true);
+    if (!bundledResult.ok || !importedResult.ok) return;
+    expect(bundledResult.puzzles).toEqual(importedResult.puzzles);
+
+    // Mismatched UCI is bypassed on trusted bundled fast-path, but rejected on imported packs.
+    const mismatchedPack = {
+      version: 1 as const,
+      title: 'Mismatched Pack',
+      puzzles: [
+        {
+          number: 1,
+          fen: SCHOLARS_MATE_FEN,
+          moves: [{ san: 'Qxf7#', uci: 'f3e3' }],
+        },
+      ],
+    };
+    expect(validateAndNormalizePuzzlePack(mismatchedPack, { source: 'bundled' }).ok).toBe(true);
+    expect(validateAndNormalizePuzzlePack(mismatchedPack, { source: 'imported' }).ok).toBe(false);
+  });
 });
 
 describe('evaluatePuzzleMove', () => {
