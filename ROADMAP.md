@@ -62,7 +62,7 @@
   - Spec: Author curated `summary`, `vibe`, `cheatSheet`, and 2–4 authentic legal `traps` (`kind: 'set' | 'avoid'`, legal `setupUcis` + `expectedUci`, coaching `explanation`, `arrows`) for every opening in `src/data/catalog/whiteD4Flank.ts`. Ensure `tests/unit/catalog.test.ts` validates every move and `isSafeUciFen`.
   - Done: `npm test` and `bash scripts/verify.sh` pass with all `whiteD4Flank.ts` openings validated.
 
-- [ ] **T12 — Author traps, cheatSheets, summaries, and vibes for blackE4.ts**
+- [x] **T12 — Author traps, cheatSheets, summaries, and vibes for blackE4.ts**
   - Files: `src/data/catalog/blackE4.ts`, `tests/unit/catalog.test.ts`
   - Spec: Author curated `summary`, `vibe`, `cheatSheet`, and 2–4 authentic legal `traps` (`kind: 'set' | 'avoid'`, legal `setupUcis` + `expectedUci`, coaching `explanation`, `arrows`) for every opening in `src/data/catalog/blackE4.ts`. Ensure `tests/unit/catalog.test.ts` validates every move and `isSafeUciFen`.
   - Done: `npm test` and `bash scripts/verify.sh` pass with all `blackE4.ts` openings validated.

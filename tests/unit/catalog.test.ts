@@ -11,6 +11,7 @@ import {
 } from '../../src/data/catalog';
 import { WHITE_E4_OPENINGS } from '../../src/data/catalog/whiteE4';
 import { WHITE_D4_FLANK_OPENINGS } from '../../src/data/catalog/whiteD4Flank';
+import { BLACK_E4_OPENINGS } from '../../src/data/catalog/blackE4';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 import { extractVariations } from '../../src/core/chess/variations';
 import {
@@ -123,12 +124,13 @@ describe('OPENING_CATALOG integrity', () => {
     expect(shortVariations).toEqual([]);
   });
 
-  it('populates summary, vibe, cheatSheet, and 2-4 legal traps for every whiteE4 and whiteD4Flank opening and any populated catalog opening', () => {
+  it('populates summary, vibe, cheatSheet, and 2-4 legal traps for every whiteE4, whiteD4Flank, and blackE4 opening and any populated catalog opening', () => {
     const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
     const whiteE4Ids = new Set(WHITE_E4_OPENINGS.map((o) => o.id));
     const whiteD4FlankIds = new Set(WHITE_D4_FLANK_OPENINGS.map((o) => o.id));
+    const blackE4Ids = new Set(BLACK_E4_OPENINGS.map((o) => o.id));
 
-    for (const opening of [...WHITE_E4_OPENINGS, ...WHITE_D4_FLANK_OPENINGS]) {
+    for (const opening of [...WHITE_E4_OPENINGS, ...WHITE_D4_FLANK_OPENINGS, ...BLACK_E4_OPENINGS]) {
       expect(opening.summary, `${opening.id} missing summary`).toBeDefined();
       expect(opening.vibe, `${opening.id} missing vibe`).toBeDefined();
       expect(opening.cheatSheet, `${opening.id} missing cheatSheet`).toBeDefined();
@@ -139,13 +141,14 @@ describe('OPENING_CATALOG integrity', () => {
       (o) =>
         whiteE4Ids.has(o.id) ||
         whiteD4FlankIds.has(o.id) ||
+        blackE4Ids.has(o.id) ||
         o.summary !== undefined ||
         o.vibe !== undefined ||
         o.cheatSheet !== undefined ||
         o.traps !== undefined,
     );
     expect(populated.length).toBeGreaterThanOrEqual(
-      WHITE_E4_OPENINGS.length + WHITE_D4_FLANK_OPENINGS.length,
+      WHITE_E4_OPENINGS.length + WHITE_D4_FLANK_OPENINGS.length + BLACK_E4_OPENINGS.length,
     );
 
     for (const opening of populated) {
