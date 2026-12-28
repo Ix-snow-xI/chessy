@@ -52,7 +52,7 @@
   - Done: `npm test` and `bash scripts/verify.sh` pass with `tests/unit/catalogSync.test.ts` green.
 
 ### Phase 5 — Traps & Ideas Data Across All 50 Catalog Openings
-- [ ] **T10 — Extend CatalogOpening schema and populate whiteE4.ts traps & cheatSheets**
+- [x] **T10 — Extend CatalogOpening schema and populate whiteE4.ts traps & cheatSheets**
   - Files: `src/data/catalog/types.ts`, `src/data/catalog/index.ts`, `src/data/catalog/whiteE4.ts`, `tests/unit/catalog.test.ts`
   - Spec: Extend `CatalogOpening` in `src/data/catalog/types.ts` with `OpeningCheatSheet` (`yourGoals: string[]; watchOutFor: string[]; keySquaresOrPlans: string[]`), `OpeningTrap` (`title: string; kind: 'set' | 'avoid'; setupUcis: string[]; puzzlePly: number; expectedUci: string; explanation: string; arrows: Arrow[]`), plus temporarily optional `summary?: string`, `vibe?: string`, `cheatSheet?: OpeningCheatSheet`, `traps?: OpeningTrap[]`. Re-export these types from `src/data/catalog/index.ts`. Author curated `summary`, `vibe`, `cheatSheet`, and 2–4 authentic legal traps for every opening in `src/data/catalog/whiteE4.ts`. Extend `tests/unit/catalog.test.ts` to validate legal UCI/FEN moves (`isSafeUciFen`) and non-empty metadata for every populated opening.
   - Done: `npm test` and `bash scripts/verify.sh` pass with all `whiteE4.ts` openings validated.

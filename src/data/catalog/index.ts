@@ -4,7 +4,13 @@ import { WHITE_D4_FLANK_OPENINGS } from './whiteD4Flank';
 import { BLACK_E4_OPENINGS } from './blackE4';
 import { BLACK_D4_FLANK_OPENINGS } from './blackD4Flank';
 
-export type { CatalogOpening, OpeningCategory, OpeningTag } from './types';
+export type {
+  CatalogOpening,
+  OpeningCategory,
+  OpeningCheatSheet,
+  OpeningTag,
+  OpeningTrap,
+} from './types';
 export { OPENING_TAGS } from './types';
 
 export const WHITE_OPENINGS: CatalogOpening[] = [...WHITE_E4_OPENINGS, ...WHITE_D4_FLANK_OPENINGS];

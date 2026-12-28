@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BLACK_OPENINGS,
@@ -8,15 +9,18 @@ import {
   type OpeningCategory,
   type OpeningTag,
 } from '../../src/data/catalog';
+import { WHITE_E4_OPENINGS } from '../../src/data/catalog/whiteE4';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 import { extractVariations } from '../../src/core/chess/variations';
 import {
+  ArrowSchema,
   ExerciseSchema,
   RepertoireNodeSchema,
   type CardRecord,
   type Repertoire,
   type RepertoireNode,
 } from '../../src/core/validation/schemas';
+import { isSafeUciFen } from '../../src/core/validation/security';
 import {
   addCatalogOpeningsToRepertoire,
   addCatalogOpeningToRepertoire,
@@ -116,6 +120,88 @@ describe('OPENING_CATALOG integrity', () => {
       }
     }
     expect(shortVariations).toEqual([]);
+  });
+
+  it('populates summary, vibe, cheatSheet, and 2-4 legal traps for every whiteE4 opening and any populated catalog opening', () => {
+    const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+    const whiteE4Ids = new Set(WHITE_E4_OPENINGS.map((o) => o.id));
+
+    for (const opening of WHITE_E4_OPENINGS) {
+      expect(opening.summary, `${opening.id} missing summary`).toBeDefined();
+      expect(opening.vibe, `${opening.id} missing vibe`).toBeDefined();
+      expect(opening.cheatSheet, `${opening.id} missing cheatSheet`).toBeDefined();
+      expect(opening.traps, `${opening.id} missing traps`).toBeDefined();
+    }
+
+    const populated = OPENING_CATALOG.filter(
+      (o) =>
+        whiteE4Ids.has(o.id) ||
+        o.summary !== undefined ||
+        o.vibe !== undefined ||
+        o.cheatSheet !== undefined ||
+        o.traps !== undefined,
+    );
+    expect(populated.length).toBeGreaterThanOrEqual(WHITE_E4_OPENINGS.length);
+
+    for (const opening of populated) {
+      expect(opening.summary?.trim().length ?? 0, `${opening.id} empty summary`).toBeGreaterThan(0);
+      expect(opening.vibe?.trim().length ?? 0, `${opening.id} empty vibe`).toBeGreaterThan(0);
+
+      const sheet = opening.cheatSheet;
+      expect(sheet, `${opening.id} missing cheatSheet`).toBeDefined();
+      for (const bucket of ['yourGoals', 'watchOutFor', 'keySquaresOrPlans'] as const) {
+        const items = sheet![bucket];
+        expect(items.length, `${opening.id} cheatSheet.${bucket} empty`).toBeGreaterThan(0);
+        for (const item of items) {
+          expect(item.trim().length, `${opening.id} blank cheatSheet.${bucket} item`).toBeGreaterThan(0);
+        }
+      }
+
+      const traps = opening.traps ?? [];
+      expect(traps.length, `${opening.id} traps count`).toBeGreaterThanOrEqual(2);
+      expect(traps.length, `${opening.id} traps count`).toBeLessThanOrEqual(4);
+
+      for (const trap of traps) {
+        expect(trap.title.trim().length, `${opening.id} empty trap title`).toBeGreaterThan(0);
+        expect(trap.explanation.trim().length, `${opening.id} empty trap explanation`).toBeGreaterThan(0);
+        expect(['set', 'avoid']).toContain(trap.kind);
+        expect(trap.setupUcis.length, `${opening.id} "${trap.title}" empty setupUcis`).toBeGreaterThan(0);
+        expect(trap.puzzlePly, `${opening.id} "${trap.title}" puzzlePly`).toBe(trap.setupUcis.length + 1);
+        expect(trap.arrows.length, `${opening.id} "${trap.title}" arrows`).toBeGreaterThan(0);
+
+        for (const arrow of trap.arrows) {
+          expect(() => ArrowSchema.parse(arrow), `${opening.id} "${trap.title}" invalid arrow`).not.toThrow();
+        }
+
+        const chess = new Chess();
+        for (const uci of trap.setupUcis) {
+          expect(uci, `${opening.id} "${trap.title}" invalid setup UCI ${uci}`).toMatch(UCI_RE);
+          expect(
+            () =>
+              chess.move({
+                from: uci.slice(0, 2),
+                to: uci.slice(2, 4),
+                promotion: uci[4],
+              }),
+            `${opening.id} "${trap.title}" illegal setup move ${uci}`,
+          ).not.toThrow();
+          expect(isSafeUciFen(chess.fen()), `${opening.id} "${trap.title}" unsafe FEN after ${uci}`).toBe(true);
+        }
+
+        expect(chess.turn(), `${opening.id} "${trap.title}" wrong side to move`).toBe(opening.color);
+        expect(trap.expectedUci, `${opening.id} "${trap.title}" invalid expectedUci`).toMatch(UCI_RE);
+        expect(
+          () =>
+            chess.move({
+              from: trap.expectedUci.slice(0, 2),
+              to: trap.expectedUci.slice(2, 4),
+              promotion: trap.expectedUci[4],
+            }),
+          `${opening.id} "${trap.title}" illegal expectedUci ${trap.expectedUci}`,
+        ).not.toThrow();
+        expect(isSafeUciFen(chess.fen()), `${opening.id} "${trap.title}" unsafe FEN after expectedUci`).toBe(true);
+      }
+    }
   });
 });
 
