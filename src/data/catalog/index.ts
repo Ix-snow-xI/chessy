@@ -17,6 +17,14 @@ export const WHITE_OPENINGS: CatalogOpening[] = [...WHITE_E4_OPENINGS, ...WHITE_
 export const BLACK_OPENINGS: CatalogOpening[] = [...BLACK_E4_OPENINGS, ...BLACK_D4_FLANK_OPENINGS];
 export const OPENING_CATALOG: CatalogOpening[] = [...WHITE_OPENINGS, ...BLACK_OPENINGS];
 
+const CATALOG_BY_ID = new Map<string, CatalogOpening>(
+  OPENING_CATALOG.map((opening) => [opening.id, opening]),
+);
+
+export function getCatalogOpening(id: string): CatalogOpening | undefined {
+  return CATALOG_BY_ID.get(id);
+}
+
 export const CATALOG_VERSION = 2;
 
 export const DEFAULT_STARTER_IDS = [

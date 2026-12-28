@@ -34,6 +34,7 @@ import { MAX_BACKUP_BYTES } from './core/validation/security';
 import type { CardRecord, PuzzleRecord, RepertoireNode } from './core/validation/schemas';
 import { DrillView } from './features/openings/DrillView';
 import { LessonView } from './features/openings/LessonView';
+import { TrapsIdeasView } from './features/openings/TrapsIdeasView';
 import { ImportPgnModal } from './features/openings/ImportPgnModal';
 import { OpeningCatalogModal } from './features/openings/OpeningCatalogModal';
 import { MistakesView } from './features/mistakes/MistakesView';
@@ -41,7 +42,7 @@ import { PuzzlesView } from './features/puzzles/PuzzlesView';
 import { RepertoireQueue } from './components/RepertoireQueue';
 import { TelemetryHeader } from './components/TelemetryHeader';
 
-type Mode = 'drill' | 'lesson';
+type Mode = 'lesson' | 'traps' | 'drill';
 type Section = 'openings' | 'mistakes' | 'puzzles';
 
 const WELCOME_DISMISSED_KEY = 'chess-lab:welcome-dismissed';
@@ -717,18 +718,6 @@ export function App() {
                   <div className="flex items-center gap-0.5 rounded-lg border border-[#1E2633] bg-[#11161F] p-0.5">
                     <button
                       type="button"
-                      onClick={() => setMode('drill')}
-                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                        mode === 'drill'
-                          ? 'bg-teal-400 text-[#0A0D12]'
-                          : 'text-slate-400 hover:text-slate-100'
-                      }`}
-                    >
-                      <Swords className="h-3.5 w-3.5" />
-                      Drill (FSRS)
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setMode('lesson')}
                       className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                         mode === 'lesson'
@@ -738,6 +727,30 @@ export function App() {
                     >
                       <BookOpen className="h-3.5 w-3.5" />
                       Learn
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMode('traps')}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                        mode === 'traps'
+                          ? 'bg-teal-400 text-[#0A0D12]'
+                          : 'text-slate-400 hover:text-slate-100'
+                      }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Traps &amp; Ideas
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMode('drill')}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                        mode === 'drill'
+                          ? 'bg-teal-400 text-[#0A0D12]'
+                          : 'text-slate-400 hover:text-slate-100'
+                      }`}
+                    >
+                      <Swords className="h-3.5 w-3.5" />
+                      Practice
                     </button>
                   </div>
                 ) : undefined
@@ -832,6 +845,11 @@ export function App() {
                           setMode('lesson');
                         }}
                         beforeBackupFlushRef={beforeBackupFlushRef}
+                      />
+                    ) : mode === 'traps' ? (
+                      <TrapsIdeasView
+                        repertoire={selectedRepertoire}
+                        onSwitchMode={(nextMode) => setMode(nextMode)}
                       />
                     ) : (
                       <LessonView

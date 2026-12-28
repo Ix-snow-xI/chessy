@@ -73,7 +73,7 @@
   - Done: `npm test` and `bash scripts/verify.sh` pass with all 50 openings strictly typed and validated.
 
 ### Phase 6 — Traps & Ideas UI, Learn Redesign, Library Cards & E2E
-- [ ] **T14 — Add TrapsIdeasView and wire Traps & Ideas tab**
+- [x] **T14 — Add TrapsIdeasView and wire Traps & Ideas tab**
   - Files: `src/features/openings/TrapsIdeasView.tsx`, `src/App.tsx`, `src/data/catalog/index.ts`
   - Spec: Create `src/features/openings/TrapsIdeasView.tsx` with: (1) interactive "Watch & Punish" traps — pick a trap card (`Trap You Set` vs `Trap to Avoid`), auto-play `setupUcis` up to `puzzlePly`, let the user play `expectedUci` on `ChessBoard` with instant feedback, arrows, and plain-English explanation (no extra FSRS cards added); (2) scannable 3-column Cheat Sheet (`Your Goals`, `Watch Out For`, `Key Squares & Plans`); (3) graceful fallback note for custom user-imported PGNs not in the bundled catalog. Wire into `src/App.tsx` in order: `Learn` -> `Traps & Ideas` -> `Practice`.
   - Done: `npm run build`, `npm test`, and `bash scripts/verify.sh` pass with `Traps & Ideas` tab working.

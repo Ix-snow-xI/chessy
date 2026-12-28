@@ -81,7 +81,7 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await expect(main.locator('text=Session reviews completed').locator('..')).toContainText('2');
     await page.waitForTimeout(100);
     await page.reload();
-    await page.getByRole('button', { name: /Drill \(FSRS\)/i }).click();
+    await page.getByRole('button', { name: /Practice/i }).click();
     await expect(page.getByRole('button', { name: 'Flashcard Jump' })).toHaveClass(
       /text-emerald-400/,
     );

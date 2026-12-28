@@ -6,9 +6,11 @@ import {
   OPENING_CATALOG,
   OPENING_TAGS,
   WHITE_OPENINGS,
+  getCatalogOpening,
   type OpeningCategory,
   type OpeningTag,
 } from '../../src/data/catalog';
+import { buildTrapFrames } from '../../src/features/openings/TrapsIdeasView';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 import { extractVariations } from '../../src/core/chess/variations';
 import {
@@ -184,6 +186,19 @@ describe('OPENING_CATALOG integrity', () => {
         expect(isSafeUciFen(chess.fen()), `${opening.id} "${trap.title}" unsafe FEN after expectedUci`).toBe(true);
       }
     }
+  });
+
+  it('looks up catalog openings by id and builds trap frames for setup and expected move', () => {
+    const italian = getCatalogOpening('catalog-italian-white');
+    expect(italian).toBeDefined();
+    expect(getCatalogOpening('nonexistent-custom-id')).toBeUndefined();
+
+    const firstTrap = italian!.traps[0];
+    const seq = buildTrapFrames(firstTrap);
+    expect(seq.setupFrames).toHaveLength(firstTrap.setupUcis.length + 1);
+    expect(seq.setupFrames[0].ply).toBe(0);
+    expect(seq.answerFrame).not.toBeNull();
+    expect(seq.answerFrame!.ply).toBe(firstTrap.puzzlePly);
   });
 });
 
