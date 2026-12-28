@@ -39,6 +39,7 @@ import {
 import { makeCardKey } from '../../core/chess/positionKey';
 import { createNewCard, scheduleReview } from '../../core/scheduler/fsrs';
 import { STARTER_COURSES } from '../seed/starters';
+import { CATALOG_VERSION, OPENING_CATALOG } from '../catalog';
 import type { CatalogOpening } from '../catalog/types';
 
 export interface MetaEntry {
@@ -184,6 +185,7 @@ export async function importRepertoireFromPgn(params: {
   description?: string;
   source?: 'bundled' | 'imported' | 'custom';
   exercisesBySanPly?: Record<string, RepertoireNode['exercise']>;
+  preserveUserEdits?: boolean;
 }): Promise<ImportRepertoireOutput> {
   const now = new Date();
   const iso = now.toISOString();
@@ -196,15 +198,45 @@ export async function importRepertoireFromPgn(params: {
     if (existing) {
       repertoire.createdAt = existing.createdAt;
     }
+
+    const userEditedByKey = new Map<string, RepertoireNode>();
+    if (params.preserveUserEdits) {
+      const existingCollection = db.nodes.where('repertoireId').equals(repertoire.id);
+      if (typeof existingCollection.toArray === 'function') {
+        const existingNodes = await existingCollection.toArray();
+        for (const node of existingNodes) {
+          if (node.userEdited) {
+            userEditedByKey.set(`${node.parentPositionKey}::${node.uci}`, node);
+          }
+        }
+      }
+    }
+
+    const nodesToWrite =
+      userEditedByKey.size === 0
+        ? enrichedNodes
+        : enrichedNodes.map((node) => {
+            const prev = userEditedByKey.get(`${node.parentPositionKey}::${node.uci}`);
+            if (!prev) return node;
+            return {
+              ...node,
+              comment: prev.comment,
+              arrows: prev.arrows,
+              highlights: prev.highlights,
+              exercise: prev.exercise,
+              userEdited: true,
+            };
+          });
+
     await db.repertoires.put(repertoire);
     await db.nodes.where('repertoireId').equals(repertoire.id).delete();
-    await db.nodes.bulkPut(enrichedNodes);
+    await db.nodes.bulkPut(nodesToWrite);
 
     const existingKeys = new Set(await db.cards.toCollection().primaryKeys());
     const cardsToAdd: CardRecord[] = [];
     const seenNew = new Set<string>();
 
-    for (const node of enrichedNodes) {
+    for (const node of nodesToWrite) {
       if (!node.isUserMove) continue;
       const key = makeCardKey('opening', node.parentPositionKey, node.uci);
       if (existingKeys.has(key) || seenNew.has(key)) continue;
@@ -264,6 +296,7 @@ export async function syncCatalogOpeningInRepertoire(
     description: opening.description,
     source: 'bundled',
     exercisesBySanPly: opening.exercisesBySanPly,
+    preserveUserEdits: true,
   });
 }
 
@@ -349,18 +382,37 @@ export function ensureSeeded(): Promise<void> {
     seedPromise = (async () => {
       try {
         const alreadySeeded = await getMeta<boolean>('seeded');
-        if (alreadySeeded) return;
-
-        const count = await db.repertoires.count();
-        if (count > 0) {
+        if (!alreadySeeded) {
+          const count = await db.repertoires.count();
+          if (count === 0) {
+            for (const course of STARTER_COURSES) {
+              await addCatalogOpeningToRepertoire(course);
+            }
+            await setMeta('seeded', true);
+            await setMeta('catalogVersion', CATALOG_VERSION);
+            return;
+          }
           await setMeta('seeded', true);
-          return;
         }
 
-        for (const course of STARTER_COURSES) {
-          await addCatalogOpeningToRepertoire(course);
+        const rawCatalogVersion = await getMeta<string | number>('catalogVersion');
+        const storedCatalogVersion =
+          rawCatalogVersion !== undefined ? Number(rawCatalogVersion) : 0;
+        if (!Number.isFinite(storedCatalogVersion) || storedCatalogVersion < CATALOG_VERSION) {
+          const installedIds = await db.repertoires.toCollection().primaryKeys();
+          if (installedIds.length > 0) {
+            const catalogById = new Map(OPENING_CATALOG.map((o) => [o.id, o]));
+            for (const repId of installedIds) {
+              const catalogOpening = catalogById.get(repId);
+              if (!catalogOpening) continue;
+              const rep = await db.repertoires.get(repId);
+              if (rep?.source === 'bundled') {
+                await syncCatalogOpeningInRepertoire(catalogOpening);
+              }
+            }
+          }
+          await setMeta('catalogVersion', CATALOG_VERSION);
         }
-        await setMeta('seeded', true);
       } finally {
         seedPromise = null;
       }
@@ -434,6 +486,7 @@ export async function updateNodeContent(
   }
 
   if (Object.keys(updates).length > 0) {
+    updates.userEdited = true;
     await db.nodes.update(nodeId, updates);
   }
 }

@@ -70,6 +70,7 @@ export const RepertoireNodeSchema = z.object({
   arrows: z.array(ArrowSchema).max(64).optional(),
   highlights: z.array(HighlightSchema).max(64).optional(),
   exercise: ExerciseSchema.optional(),
+  userEdited: z.boolean().optional(),
   sort: z.number().int().nonnegative(),
 });
 export type RepertoireNode = z.infer<typeof RepertoireNodeSchema>;

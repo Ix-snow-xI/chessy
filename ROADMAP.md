@@ -46,7 +46,7 @@
   - Spec: Extend the 3 Dutch Defense 7-move branches (`7...Bg4`, `7...g6`, `7...Nc6`) in `src/data/catalog/blackD4Flank.ts` to 9–10 full moves with coaching comments and board annotations. Add `tests/unit/catalog.test.ts` parsing all 50 catalog openings via `parsePgnToTree` + `extractVariations` and asserting every leaf variation is `>= 16` ply (8 full moves).
   - Done: `npm test` passes including `tests/unit/catalog.test.ts` with all 50 openings >= 16 ply on every leaf variation.
 
-- [ ] **T09 — Versioned catalog auto-sync preserving FSRS & user edits**
+- [x] **T09 — Versioned catalog auto-sync preserving FSRS & user edits**
   - Files: `src/data/catalog/index.ts`, `src/data/local/db.ts`, `src/core/validation/schemas.ts`, `tests/unit/catalogSync.test.ts`
   - Spec: Add `CATALOG_VERSION` (`2`) in `src/data/catalog/index.ts`. In `ensureSeeded()`, compare stored `meta.catalogVersion` against `CATALOG_VERSION`; when outdated, auto-sync any bundled repertoire currently installed in `db.repertoires`. Implement `syncCatalogOpeningInRepertoire` so existing nodes matched by `(parentPositionKey, uci)` preserve user-customized `comment`, `arrows`, `highlights`, and `exercise` (add optional `userEdited?: boolean` set in `updateNodeContent`, keeping `BackupPayloadSchema` backwards-compatible with v1), leaving `db.cards` and `db.reviewLog` untouched. Add `tests/unit/catalogSync.test.ts` verifying stale repertoires auto-upgrade to 8+ moves while preserving existing FSRS `CardRecord` state and user-edited node comments/arrows.
   - Done: `npm test` and `bash scripts/verify.sh` pass with `tests/unit/catalogSync.test.ts` green.
