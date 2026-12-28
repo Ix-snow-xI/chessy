@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   RotateCcw,
   GitBranch,
   CheckCircle2,
@@ -24,9 +23,8 @@ import type {
   RepertoireNode,
 } from '../../core/validation/schemas';
 import { positionKeyToFen, START_FEN } from '../../core/chess/positionKey';
-import { getPathToNode, getRepertoireStats } from '../../core/chess/drillPlanner';
+import { getRepertoireStats } from '../../core/chess/drillPlanner';
 import {
-  extractVariationNameFromComment,
   extractVariations,
   formatMoveSequence,
   type RepertoireVariation,
@@ -43,6 +41,13 @@ interface LessonViewProps {
 }
 
 const EMPTY_CARDS = new Map<string, CardRecord>();
+const BRANCH_ARROW_COLORS: AnnotationColor[] = ['blue', 'yellow', 'red', 'green'];
+const BRANCH_DOT_CLASS: Record<AnnotationColor, string> = {
+  blue: 'bg-sky-400',
+  yellow: 'bg-amber-400',
+  red: 'bg-rose-400',
+  green: 'bg-emerald-400',
+};
 
 export function LessonView({
   repertoire,
@@ -67,9 +72,9 @@ export function LessonView({
   const [draftExplanation, setDraftExplanation] = useState('');
   const [editorError, setEditorError] = useState<string | null>(null);
   const [selectedVariationId, setSelectedVariationId] = useState<string | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [variationQuery, setVariationQuery] = useState('');
   const [resetNonce, setResetNonce] = useState(0);
+  const autoLandedRepIdRef = useRef<string | null>(null);
 
   // Reset position when switching repertoires
   useEffect(() => {
@@ -77,8 +82,8 @@ export function LessonView({
     setSelectedChoice(null);
     setEditing(false);
     setSelectedVariationId(null);
-    setPickerOpen(false);
     setVariationQuery('');
+    autoLandedRepIdRef.current = null;
   }, [repertoire.id]);
 
   const { nodesById, childrenByParent } = useMemo(() => {
@@ -98,10 +103,6 @@ export function LessonView({
 
   const currentNode = currentNodeId ? nodesById.get(currentNodeId) ?? null : null;
   const nextChildren = childrenByParent.get(currentNodeId) ?? [];
-  const path = useMemo(
-    () => (currentNodeId ? getPathToNode(nodesById, currentNodeId) : []),
-    [nodesById, currentNodeId],
-  );
 
   const variations = useMemo(() => extractVariations(nodes), [nodes]);
 
@@ -153,12 +154,36 @@ export function LessonView({
     );
   }, [variationEntries, variationQuery]);
 
+  // Auto-land on Main Line at move 1 when opening a repertoire
+  useEffect(() => {
+    if (autoLandedRepIdRef.current === repertoire.id) return;
+    if (variationEntries.length === 0) return;
+    const mainVar = variationEntries[0].variation;
+    const firstNode = mainVar.line[0];
+    if (!firstNode || firstNode.repertoireId !== repertoire.id) return;
+    autoLandedRepIdRef.current = repertoire.id;
+    setSelectedVariationId(mainVar.id);
+    setCurrentNodeId(firstNode.id);
+  }, [repertoire.id, variationEntries]);
+
   const selectVariation = (v: RepertoireVariation) => {
     setSelectedVariationId(v.id);
-    setPickerOpen(false);
-    setVariationQuery('');
     const targetId = v.segments[v.segments.length - 1]?.branchNodeId ?? v.line[0]?.id ?? null;
     goTo(targetId);
+  };
+
+  const switchToBranchNode = (targetNode: RepertoireNode) => {
+    const matchingVar = variations.find((v) => v.line.some((n) => n.id === targetNode.id));
+    if (matchingVar) {
+      setSelectedVariationId(matchingVar.id);
+    }
+    goTo(targetNode.id);
+  };
+
+  const getBranchLabel = (node: RepertoireNode) => {
+    const matchingVar = variations.find((v) => v.line.some((n) => n.id === node.id));
+    const segName = matchingVar?.segments.find((s) => s.branchNodeId === node.id)?.name;
+    return segName ?? node.variationName?.trim() ?? matchingVar?.name ?? null;
   };
 
   const fen = currentNode ? positionKeyToFen(currentNode.positionKey) : START_FEN;
@@ -260,23 +285,78 @@ export function LessonView({
     }
   };
 
-  const getPreferredNextChild = () => {
+  const preferredNextChild = useMemo(() => {
     if (nextChildren.length === 0) return null;
     if (activeEntry) {
       const idx = currentNodeId
         ? activeEntry.variation.line.findIndex((n) => n.id === currentNodeId)
         : -1;
-      const nextOnLine = idx >= 0 ? activeEntry.variation.line[idx + 1] : activeEntry.variation.line[0];
+      const nextOnLine =
+        idx >= 0 ? activeEntry.variation.line[idx + 1] : activeEntry.variation.line[0];
       if (nextOnLine && nextChildren.some((c) => c.id === nextOnLine.id)) {
         return nextOnLine;
       }
     }
     return nextChildren[0];
-  };
+  }, [nextChildren, activeEntry, currentNodeId]);
+
+  const altChildren = useMemo(() => {
+    if (nextChildren.length <= 1) return [];
+    return nextChildren.filter((c) => c.id !== preferredNextChild?.id);
+  }, [nextChildren, preferredNextChild]);
+
+  const boardArrows = useMemo(() => {
+    if (editing) return draftArrows;
+    const base = currentNode?.arrows ?? [];
+    if (altChildren.length === 0) return base;
+    const existing = new Set(base.map((a) => `${a.from}-${a.to}`));
+    const candidates: Arrow[] = altChildren
+      .map((child, idx) => ({
+        from: child.uci.slice(0, 2),
+        to: child.uci.slice(2, 4),
+        color: BRANCH_ARROW_COLORS[idx % BRANCH_ARROW_COLORS.length],
+      }))
+      .filter((a) => !existing.has(`${a.from}-${a.to}`));
+    return [...base, ...candidates];
+  }, [editing, draftArrows, currentNode, altChildren]);
+
+  const movePairs = useMemo(() => {
+    if (!activeEntry) return [];
+    const pairs: {
+      moveNumber: number;
+      white?: { node: RepertoireNode; index: number };
+      black?: { node: RepertoireNode; index: number };
+    }[] = [];
+    for (let i = 0; i < activeEntry.variation.line.length; i++) {
+      const node = activeEntry.variation.line[i];
+      const moveNumber = Math.ceil(node.ply / 2);
+      let pair = pairs[pairs.length - 1];
+      if (!pair || pair.moveNumber !== moveNumber) {
+        pair = { moveNumber };
+        pairs.push(pair);
+      }
+      if (node.ply % 2 === 1) {
+        pair.white = { node, index: i };
+      } else {
+        pair.black = { node, index: i };
+      }
+    }
+    return pairs;
+  }, [activeEntry]);
+
+  const activeEntryIndex = activeEntry
+    ? variationEntries.findIndex((e) => e.variation.id === activeEntry.variation.id)
+    : -1;
+  const nextChapter =
+    activeEntryIndex >= 0 && activeEntryIndex + 1 < variationEntries.length
+      ? variationEntries[activeEntryIndex + 1].variation
+      : null;
+  const isAtChapterEnd = Boolean(
+    activeEntry && currentNodeId && currentNodeId === activeEntry.variation.leafNode.id,
+  );
 
   const handleNext = () => {
-    const next = getPreferredNextChild();
-    if (next) goTo(next.id);
+    if (preferredNextChild) goTo(preferredNextChild.id);
   };
 
   const handlePrev = () => {
@@ -302,8 +382,7 @@ export function LessonView({
       }
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        const next = getPreferredNextChild();
-        if (next) goTo(next.id);
+        if (preferredNextChild) goTo(preferredNextChild.id);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         if (currentNode) goTo(currentNode.parentId);
@@ -317,12 +396,20 @@ export function LessonView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentNode, nextChildren, editing, activeEntry]);
+  }, [currentNode, preferredNextChild, editing]);
 
   const handleBoardMove = (uci: string) => {
     const matched = nextChildren.find((c) => c.uci === uci);
-    if (matched) goTo(matched.id);
-    else setResetNonce((n) => n + 1);
+    if (matched) {
+      const staysInActive = activeEntry?.variation.line.some((n) => n.id === matched.id);
+      if (!staysInActive) {
+        switchToBranchNode(matched);
+      } else {
+        goTo(matched.id);
+      }
+    } else {
+      setResetNonce((n) => n + 1);
+    }
   };
 
   const exercise = currentNode?.exercise;
@@ -354,7 +441,7 @@ export function LessonView({
             orientation={repertoire.color}
             interactive={nextChildren.length > 0}
             lastMove={lastMove}
-            arrows={editing ? draftArrows : currentNode?.arrows}
+            arrows={boardArrows}
             highlights={editing ? draftHighlights : currentNode?.highlights}
             resetNonce={resetNonce}
             onMove={handleBoardMove}
@@ -399,181 +486,261 @@ export function LessonView({
       </div>
 
       <div className="space-y-4">
-        {/* Compact Variation Switcher + Drill This Line */}
-        {activeEntry && (
+        {/* Always-Visible Scrollable Chapter List */}
+        {variationEntries.length > 0 && (
           <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPickerOpen((o) => !o)}
-                aria-expanded={pickerOpen}
-                className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-[#1E2633] bg-[#0D1118] px-2.5 py-1.5 text-left transition hover:border-slate-600"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-xs font-semibold text-slate-100">
-                      {activeEntry.variation.name}
-                    </span>
-                    {variationEntries.length > 1 && (
-                      <span className="shrink-0 rounded bg-[#151B26] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                        {variationEntries.length}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-2">
-                    <span className="truncate font-mono text-[10px] text-slate-400">
-                      {activeEntry.preview}
-                    </span>
-                    {activeEntry.stats.totalCards > 0 && (
-                      <span className="shrink-0 font-mono text-[10px] tabular-nums text-teal-400">
-                        {activeEntry.stats.masteredCards}/{activeEntry.stats.totalCards}
-                        {activeEntry.stats.dueCards > 0 ? ` · ${activeEntry.stats.dueCards} due` : ''}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
-                    pickerOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {onDrillLine && (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Chapters ({variationEntries.length})
+              </span>
+              {activeEntry && onDrillLine && (
                 <button
                   type="button"
                   onClick={() => onDrillLine(activeEntry.variation.leafNode.id)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-teal-400 px-2.5 py-2 text-xs font-semibold text-[#0A0D12] transition hover:bg-teal-300"
-                  title="Drill this line immediately"
+                  className="inline-flex items-center gap-1 rounded-md bg-teal-400 px-2 py-1 text-[11px] font-semibold text-[#0A0D12] transition hover:bg-teal-300"
+                  title="Practice this chapter"
                 >
-                  <Zap className="h-3.5 w-3.5" />
-                  Drill this line
+                  <Zap className="h-3 w-3" />
+                  Practice
                 </button>
               )}
             </div>
 
-            {pickerOpen && (
-              <div className="mt-2.5 border-t border-[#1E2633] pt-2.5">
-                {variationEntries.length > 3 && (
-                  <div className="relative mb-2">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-                    <input
-                      type="text"
-                      value={variationQuery}
-                      onChange={(e) => setVariationQuery(e.target.value)}
-                      placeholder="Search variations..."
-                      aria-label="Search variations"
-                      className="w-full rounded-md border border-[#1E2633] bg-[#0D1118] py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-teal-500 focus:outline-none"
-                    />
-                  </div>
-                )}
-                <div className="max-h-56 space-y-1 overflow-y-auto pr-0.5">
-                  {filteredEntries.length === 0 ? (
-                    <div className="py-3 text-center text-xs text-slate-500">
-                      No matching variations.
-                    </div>
-                  ) : (
-                    filteredEntries.map(({ variation, preview, stats }) => {
-                      const isActive = variation.id === activeEntry.variation.id;
-                      const pct =
-                        stats.totalCards > 0
-                          ? Math.round((stats.masteredCards / stats.totalCards) * 100)
-                          : 0;
-                      return (
-                        <button
-                          key={variation.id}
-                          type="button"
-                          onClick={() => selectVariation(variation)}
-                          className={`w-full rounded-md border px-2.5 py-2 text-left transition ${
-                            isActive
-                              ? 'border-teal-500/50 bg-teal-500/10'
-                              : 'border-[#1E2633] bg-[#0D1118] hover:border-slate-600'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-xs font-medium text-slate-100">
-                              {variation.name}
-                            </span>
-                            {stats.totalCards > 0 && (
-                              <span className="shrink-0 font-mono text-[10px] tabular-nums text-slate-400">
-                                <span className="text-teal-400">{stats.masteredCards}</span>/
-                                {stats.totalCards}
-                                {stats.dueCards > 0 && (
-                                  <span className="ml-1 text-amber-400">({stats.dueCards})</span>
-                                )}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1 flex items-center justify-between gap-2">
-                            <span className="truncate font-mono text-[10px] text-slate-400">
-                              {preview}
-                            </span>
-                            {stats.totalCards > 0 && (
-                              <span className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-[#1E2633]">
-                                <span
-                                  className="block h-full bg-teal-400"
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
+            {variationEntries.length > 5 && (
+              <div className="relative mb-2">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="text"
+                  value={variationQuery}
+                  onChange={(e) => setVariationQuery(e.target.value)}
+                  placeholder="Filter chapters..."
+                  aria-label="Filter chapters"
+                  className="w-full rounded-md border border-[#1E2633] bg-[#0D1118] py-1 pl-8 pr-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
+            )}
+
+            <div className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
+              {filteredEntries.length === 0 ? (
+                <div className="py-3 text-center text-xs text-slate-500">
+                  No matching chapters.
                 </div>
+              ) : (
+                filteredEntries.map(({ variation, preview, stats }) => {
+                  const chapterNum =
+                    variationEntries.findIndex((e) => e.variation.id === variation.id) + 1;
+                  const isActive = variation.id === activeEntry?.variation.id;
+                  const pct =
+                    stats.totalCards > 0
+                      ? Math.round((stats.masteredCards / stats.totalCards) * 100)
+                      : 0;
+                  return (
+                    <button
+                      key={variation.id}
+                      type="button"
+                      onClick={() => selectVariation(variation)}
+                      className={`w-full rounded-md border px-2.5 py-1.5 text-left transition ${
+                        isActive
+                          ? 'border-teal-500/60 bg-teal-500/10'
+                          : 'border-[#1E2633] bg-[#0D1118] hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="shrink-0 font-mono text-[10px] tabular-nums text-slate-500">
+                            {chapterNum}.
+                          </span>
+                          <span
+                            className={`truncate text-xs font-medium ${
+                              isActive ? 'text-teal-300' : 'text-slate-100'
+                            }`}
+                          >
+                            {variation.name}
+                          </span>
+                        </span>
+                        {stats.totalCards > 0 && (
+                          <span className="shrink-0 font-mono text-[10px] tabular-nums text-slate-400">
+                            <span className="text-teal-400">{stats.masteredCards}</span>/
+                            {stats.totalCards}
+                            {stats.dueCards > 0 && (
+                              <span className="ml-1 text-amber-400">· {stats.dueCards} due</span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <span className="truncate font-mono text-[10px] text-slate-400">
+                          {preview}
+                        </span>
+                        <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-[#1E2633]">
+                          <span
+                            className="block h-full bg-teal-400"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Active Chapter Full Move Sequence */}
+        {activeEntry && (
+          <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-3.5">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <BookOpen className="h-3.5 w-3.5 shrink-0 text-teal-400" />
+                <span className="truncate">{activeEntry.variation.name}</span>
+              </div>
+              <span className="shrink-0 font-mono text-[10px] tabular-nums text-slate-400">
+                {currentNode
+                  ? `${Math.max(1, activeEntry.variation.line.findIndex((n) => n.id === currentNode.id) + 1)}/${activeEntry.variation.line.length}`
+                  : `0/${activeEntry.variation.line.length}`}
+              </span>
+            </div>
+
+            {activeEntry.branchIdx > 0 && (
+              <div className="mb-2 flex items-center gap-3 text-[10px] text-slate-500">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
+                  Shared stem
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
+                  Chapter line
+                </span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-xs">
+              {movePairs.map(({ moveNumber, white, black }) => {
+                const renderMoveToken = (entry: { node: RepertoireNode; index: number }) => {
+                  const { node, index } = entry;
+                  const isStem = index < activeEntry.branchIdx;
+                  const isCurrent = node.id === currentNodeId;
+                  const altSiblings = (childrenByParent.get(node.parentId) ?? []).filter(
+                    (s) => s.id !== node.id,
+                  );
+
+                  return (
+                    <span key={node.id} className="inline-flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => goTo(node.id)}
+                        className={`rounded px-1.5 py-0.5 transition ${
+                          isCurrent
+                            ? 'bg-teal-400 font-bold text-[#0A0D12]'
+                            : isStem
+                              ? 'border border-dashed border-[#273142] bg-[#0D1118]/70 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                              : 'border border-[#1E2633] bg-[#0D1118] text-slate-100 hover:border-teal-500/50 hover:text-teal-300'
+                        }`}
+                      >
+                        {node.san}
+                      </button>
+                      {altSiblings.length > 0 && (
+                        <>
+                          {altSiblings.slice(0, altSiblings.length > 2 ? 1 : 2).map((alt) => {
+                            const label = getBranchLabel(alt);
+                            return (
+                              <button
+                                key={alt.id}
+                                type="button"
+                                onClick={() => switchToBranchNode(alt)}
+                                title={
+                                  label
+                                    ? `Switch to ${label} (${alt.san})`
+                                    : `Switch to ${alt.san}`
+                                }
+                                className="inline-flex items-center gap-0.5 rounded border border-sky-500/30 bg-sky-500/10 px-1 py-0.5 text-[10px] text-sky-300 transition hover:border-sky-400 hover:bg-sky-500/20"
+                              >
+                                <GitBranch className="h-2.5 w-2.5" />
+                                {alt.san}
+                              </button>
+                            );
+                          })}
+                          {altSiblings.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => goTo(node.parentId)}
+                              title={`View ${altSiblings.length} branching moves`}
+                              className="inline-flex items-center rounded border border-sky-500/30 bg-sky-500/10 px-1 py-0.5 text-[10px] text-sky-300 hover:border-sky-400"
+                            >
+                              +{altSiblings.length - 1}
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  );
+                };
+
+                return (
+                  <span key={moveNumber} className="inline-flex items-center gap-1">
+                    <span className="text-[11px] tabular-nums text-slate-500">
+                      {moveNumber}.
+                    </span>
+                    {white ? renderMoveToken(white) : <span className="text-slate-600">…</span>}
+                    {black && renderMoveToken(black)}
+                  </span>
+                );
+              })}
+            </div>
+
+            {altChildren.length > 0 && (
+              <div className="mt-3 border-t border-[#1E2633] pt-2.5">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                  <GitBranch className="h-3 w-3 text-sky-400" />
+                  Branches from here
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {altChildren.map((alt, idx) => {
+                    const color = BRANCH_ARROW_COLORS[idx % BRANCH_ARROW_COLORS.length];
+                    const label = getBranchLabel(alt);
+                    return (
+                      <button
+                        key={alt.id}
+                        type="button"
+                        onClick={() => switchToBranchNode(alt)}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#1E2633] bg-[#0D1118] px-2 py-1 text-[11px] text-slate-200 transition hover:border-sky-500/60 hover:text-sky-300"
+                      >
+                        <span className={`h-2 w-2 rounded-full ${BRANCH_DOT_CLASS[color]}`} />
+                        <span className="font-mono font-semibold">{formatMoveChip(alt)}</span>
+                        {label && <span className="truncate text-slate-400">· {label}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {isAtChapterEnd && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#1E2633] pt-3">
+                {onDrillLine && (
+                  <button
+                    type="button"
+                    onClick={() => onDrillLine(activeEntry.variation.leafNode.id)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-teal-400 px-3 py-1.5 text-xs font-semibold text-[#0A0D12] transition hover:bg-teal-300"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    Practice this chapter
+                  </button>
+                )}
+                {nextChapter && (
+                  <button
+                    type="button"
+                    onClick={() => selectVariation(nextChapter)}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-[#1E2633] bg-[#0D1118] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-teal-500/60 hover:text-teal-300"
+                  >
+                    Next chapter →
+                  </button>
+                )}
               </div>
             )}
           </div>
         )}
-
-        {/* LINE PATH */}
-        <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <BookOpen className="h-3.5 w-3.5 text-teal-400" />
-              Line Path
-            </div>
-            <span className="font-mono text-[11px] tabular-nums text-slate-400">
-              Ply {path.length}
-            </span>
-          </div>
-          {path.length === 0 ? (
-            <p className="text-xs leading-relaxed text-slate-400">
-              Starting position. Use{' '}
-              <kbd className="rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
-                ←
-              </kbd>{' '}
-              <kbd className="rounded border border-[#1E2633] bg-[#0D1118] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
-                →
-              </kbd>{' '}
-              or play a move on the board.
-            </p>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-1.5">
-                {path.map((n) => (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => goTo(n.id)}
-                    className={`rounded px-2 py-1 font-mono text-xs transition ${
-                      n.id === currentNodeId
-                        ? 'bg-teal-400 font-bold text-[#0A0D12]'
-                        : 'border border-[#1E2633] bg-[#0D1118] text-slate-300 hover:border-slate-600'
-                    }`}
-                  >
-                    {n.ply % 2 === 1 ? `${Math.ceil(n.ply / 2)}. ` : ''}
-                    {n.san}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-2.5 font-mono text-[10px] text-slate-500">
-                Use ← / → arrows to step through the line
-              </div>
-            </>
-          )}
-        </div>
 
         {/* Opening / Move Explanation Card */}
         <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
@@ -907,115 +1074,6 @@ export function LessonView({
           </div>
         )}
 
-        {/* NEXT MOVE / BRANCH TREE */}
-        {nextChildren.length > 0 && (
-          <div className="rounded-lg border border-[#1E2633] bg-[#11161F] p-4">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <GitBranch className="h-3.5 w-3.5 text-teal-400" />
-                {nextChildren.length > 1 ? 'Choose Continuation' : 'Next Move'}
-              </div>
-              {nextChildren.length > 1 && (
-                <span className="font-mono text-[10px] text-slate-500">
-                  {nextChildren.length} branches
-                </span>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              {nextChildren.map((child, idx) => {
-                const matchingVars = variations.filter((v) =>
-                  v.line.some((n) => n.id === child.id),
-                );
-                const segName = matchingVars
-                  .flatMap((v) => v.segments)
-                  .find((s) => s.branchNodeId === child.id)?.name;
-                const branchLabel =
-                  segName ??
-                  child.variationName?.trim() ??
-                  extractVariationNameFromComment(child.comment) ??
-                  (idx === 0 && nextChildren.length > 1 ? 'Main Line' : null);
-
-                // Collect unique subtree nodes for FSRS progress
-                const subtreeNodes = new Map<string, RepertoireNode>();
-                for (const v of matchingVars) {
-                  const startIdx = v.line.findIndex((n) => n.id === child.id);
-                  if (startIdx >= 0) {
-                    for (let i = startIdx; i < v.line.length; i++) {
-                      subtreeNodes.set(v.line[i].id, v.line[i]);
-                    }
-                  }
-                }
-                const branchStats = getRepertoireStats([...subtreeNodes.values()], cardsByKey);
-
-                // Follow single-child chain for a short continuation preview
-                const follow: RepertoireNode[] = [child];
-                let cursor = child;
-                while (follow.length < 3) {
-                  const kids = childrenByParent.get(cursor.id);
-                  if (!kids || kids.length !== 1) break;
-                  follow.push(kids[0]);
-                  cursor = kids[0];
-                }
-                const followPreview = follow.length > 1 ? formatMoveSequence(follow) : null;
-                const isSelectedBranch =
-                  activeEntry?.variation.line.some((n) => n.id === child.id) ?? false;
-
-                return (
-                  <button
-                    key={child.id}
-                    type="button"
-                    onClick={() => {
-                      if (matchingVars[0]) setSelectedVariationId(matchingVars[0].id);
-                      goTo(child.id);
-                    }}
-                    className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition ${
-                      isSelectedBranch && nextChildren.length > 1
-                        ? 'border-teal-500/40 bg-teal-500/5 text-slate-100 hover:border-teal-400'
-                        : 'border-[#1E2633] bg-[#0D1118] text-slate-200 hover:border-teal-500/60 hover:text-teal-300'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="shrink-0 font-mono text-xs font-bold text-teal-400">
-                          {formatMoveChip(child)}
-                        </span>
-                        {branchLabel && branchLabel !== formatMoveSequence(follow.slice(0, 2)) && (
-                          <span className="truncate text-xs font-medium text-slate-200">
-                            {branchLabel}
-                          </span>
-                        )}
-                        {idx === 0 && nextChildren.length > 1 && (
-                          <span className="shrink-0 rounded bg-[#151B26] px-1.5 py-0.5 text-[10px] text-slate-400">
-                            Main
-                          </span>
-                        )}
-                      </div>
-                      {(followPreview || matchingVars.length > 1) && (
-                        <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-slate-500">
-                          {followPreview && <span className="truncate">{followPreview}</span>}
-                          {matchingVars.length > 1 && (
-                            <span className="shrink-0">{matchingVars.length} lines</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {branchStats.totalCards > 0 && (
-                        <span className="font-mono text-[10px] tabular-nums text-slate-400">
-                          {branchStats.masteredCards}/{branchStats.totalCards}
-                          {branchStats.dueCards > 0 && (
-                            <span className="ml-1 text-amber-400">· {branchStats.dueCards}</span>
-                          )}
-                        </span>
-                      )}
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
