@@ -1020,7 +1020,7 @@ export function LessonView({
             <>
               <h3 className="mb-1 text-base font-semibold text-zinc-100">{repertoire.title}</h3>
               <p className="text-sm leading-relaxed text-zinc-400">
-                {repertoire.description || 'Step through the opening variations to learn the key ideas before drilling.'}
+                {repertoire.description || 'Step through the opening chapters to learn the key ideas before practicing.'}
               </p>
             </>
           )}

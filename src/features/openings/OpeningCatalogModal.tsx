@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
 import {
   BookMarked,
   Check,
+  ChevronDown,
   ExternalLink,
   Plus,
   RefreshCw,
@@ -9,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { MiniBoard } from '../../components/MiniBoard';
 import {
   OPENING_CATALOG,
   OPENING_TAGS,
@@ -57,6 +60,68 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'not-added', label: 'Not Added' },
 ];
 
+const TABIYA_FEN_CACHE = new Map<string, string>();
+
+function getTabiyaFen(opening: CatalogOpening): string {
+  const cached = TABIYA_FEN_CACHE.get(opening.id);
+  if (cached) return cached;
+
+  const firstSegment = opening.pgn.split(/\n\[Event\s/)[0] ?? opening.pgn;
+  let cleaned = '';
+  let inBrace = false;
+  let inBracket = false;
+  let parenDepth = 0;
+
+  for (let i = 0; i < firstSegment.length; i++) {
+    const ch = firstSegment[i];
+    if (inBrace) {
+      if (ch === '}') inBrace = false;
+      continue;
+    }
+    if (inBracket) {
+      if (ch === ']') inBracket = false;
+      continue;
+    }
+    if (ch === '{') {
+      inBrace = true;
+      continue;
+    }
+    if (ch === '[') {
+      inBracket = true;
+      continue;
+    }
+    if (ch === '(') {
+      parenDepth++;
+      continue;
+    }
+    if (ch === ')') {
+      if (parenDepth > 0) parenDepth--;
+      continue;
+    }
+    if (parenDepth === 0) cleaned += ch;
+  }
+
+  const chess = new Chess();
+  let plies = 0;
+  for (const raw of cleaned.trim().split(/\s+/)) {
+    if (!raw || /^\d+\.*$/.test(raw) || /^\$\d+$/.test(raw)) continue;
+    if (raw === '*' || raw === '1-0' || raw === '0-1' || raw === '1/2-1/2') break;
+    const san = raw.replace(/^\d+\.+/, '').replace(/[!?]+$/, '');
+    if (!san) continue;
+    try {
+      chess.move(san);
+      plies++;
+      if (plies >= 10) break;
+    } catch {
+      break;
+    }
+  }
+
+  const fen = chess.fen();
+  TABIYA_FEN_CACHE.set(opening.id, fen);
+  return fen;
+}
+
 export function OpeningCatalogModal({
   inRepertoireIds,
   onClose,
@@ -75,8 +140,18 @@ export function OpeningCatalogModal({
   const [busyAction, setBusyAction] = useState<'add' | 'remove' | 'sync' | null>(null);
   const [isBulkAdding, setIsBulkAdding] = useState(false);
   const [syncedId, setSyncedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const syncedTimerRef = useRef<number | null>(null);
+
+  const toggleExpanded = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -423,6 +498,9 @@ export function OpeningCatalogModal({
               {filtered.map((opening) => {
                 const isAdded = inRepertoireIds.has(opening.id);
                 const isBusy = busyId === opening.id;
+                const isExpanded = expandedIds.has(opening.id);
+                const chapterCount = opening.variations.length;
+                const trapCount = opening.traps.length;
 
                 return (
                   <div
@@ -434,59 +512,101 @@ export function OpeningCatalogModal({
                     }`}
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`inline-block h-3 w-3 shrink-0 rounded-full border ${
-                              opening.color === 'w'
-                                ? 'border-slate-300 bg-slate-100'
-                                : 'border-slate-600 bg-[#0A0D12]'
-                            }`}
-                            title={opening.color === 'w' ? 'White opening' : 'Black defense'}
-                          />
-                          <h3 className="font-display text-sm font-semibold text-slate-100">
-                            {opening.title}
-                          </h3>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="rounded border border-[#1E2633] bg-[#0A0D12] px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-300">
-                            {opening.eco}
-                          </span>
-                          <span className="rounded border border-[#1E2633] bg-[#0A0D12]/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-400">
-                            {opening.category}
-                          </span>
+                      <div className="flex items-start gap-3">
+                        <MiniBoard
+                          fen={getTabiyaFen(opening)}
+                          orientation={opening.color}
+                          size={84}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`inline-block h-3 w-3 shrink-0 rounded-full border ${
+                                opening.color === 'w'
+                                  ? 'border-slate-300 bg-slate-100'
+                                  : 'border-slate-600 bg-[#0A0D12]'
+                              }`}
+                              title={opening.color === 'w' ? 'White opening' : 'Black defense'}
+                            />
+                            <h3 className="truncate font-display text-sm font-semibold text-slate-100">
+                              {opening.title}
+                            </h3>
+                          </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full border border-teal-500/25 bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-300">
+                              {opening.vibe}
+                            </span>
+                            <span className="rounded-full border border-[#1E2633] bg-[#0A0D12] px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                              {chapterCount} {chapterCount === 1 ? 'chapter' : 'chapters'}
+                            </span>
+                            <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+                              {trapCount} {trapCount === 1 ? 'trap' : 'traps'}
+                            </span>
+                          </div>
+
+                          <p
+                            className="mt-2 truncate text-xs text-slate-300"
+                            title={opening.summary}
+                          >
+                            {opening.summary}
+                          </p>
                         </div>
                       </div>
 
-                      <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                        {opening.description}
-                      </p>
+                      <div className="mt-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleExpanded(opening.id)}
+                          aria-expanded={isExpanded}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 transition hover:text-teal-300"
+                        >
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                          Details &amp; chapters
+                        </button>
 
-                      {opening.tags.length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-1">
-                          {opening.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-full border border-teal-500/25 bg-teal-500/10 px-2 py-0.5 text-[10px] font-medium text-teal-300"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                        {isExpanded && (
+                          <div className="mt-2.5 space-y-2.5 rounded-lg border border-[#1E2633] bg-[#0A0D12]/60 p-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded border border-[#1E2633] bg-[#0A0D12] px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-300">
+                                {opening.eco}
+                              </span>
+                              <span className="rounded border border-[#1E2633] bg-[#0A0D12]/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-400">
+                                {opening.category}
+                              </span>
+                              {opening.tags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="rounded-full border border-teal-500/25 bg-teal-500/10 px-2 py-0.5 text-[10px] font-medium text-teal-300"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
 
-                      {opening.variations.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {opening.variations.map((variation) => (
-                            <span
-                              key={variation}
-                              className="rounded-md border border-[#1E2633] bg-[#0A0D12] px-2 py-0.5 font-mono text-[11px] text-slate-300"
-                            >
-                              {variation}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                            <p className="text-xs leading-relaxed text-slate-400">
+                              {opening.description}
+                            </p>
+
+                            {opening.variations.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {opening.variations.map((variation) => (
+                                  <span
+                                    key={variation}
+                                    className="rounded-md border border-[#1E2633] bg-[#0A0D12] px-2 py-0.5 font-mono text-[11px] text-slate-300"
+                                  >
+                                    {variation}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#1E2633] pt-3">

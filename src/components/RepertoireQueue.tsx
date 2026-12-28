@@ -20,7 +20,7 @@ interface RepertoireQueueProps {
 
 /** Shared sidebar / drawer list of openings repertoires with due-card progress bars. */
 export function RepertoireQueue({
-  title = 'Repertoire Queue',
+  title = 'My Openings',
   repertoires,
   statsByRepertoire,
   selectedId,

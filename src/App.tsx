@@ -287,7 +287,7 @@ export function App() {
         ? ` (${result.conflicts.length} repertoire conflict${result.conflicts.length === 1 ? '' : 's'} detected)`
         : '';
     setBanner(
-      `Imported "${result.repertoire.title}": ${result.nodeCount} moves, ${result.newCardCount} new FSRS cards${conflictNote}.`,
+      `Imported "${result.repertoire.title}": ${result.nodeCount} moves, ${result.newCardCount} new practice cards${conflictNote}.`,
     );
   };
 
@@ -297,7 +297,7 @@ export function App() {
       setSelectedId(result.repertoire.id);
     }
     setBanner(
-      `Added "${result.repertoire.title}": ${result.nodeCount} moves, ${result.newCardCount} new FSRS cards.`,
+      `Added "${result.repertoire.title}": ${result.nodeCount} moves, ${result.newCardCount} new practice cards.`,
     );
   };
 
@@ -310,13 +310,13 @@ export function App() {
     const totalMoves = results.reduce((sum, r) => sum + r.nodeCount, 0);
     const totalCards = results.reduce((sum, r) => sum + r.newCardCount, 0);
     setBanner(
-      `Added ${results.length} opening${results.length === 1 ? '' : 's'}: ${totalMoves} moves, ${totalCards} new FSRS cards.`,
+      `Added ${results.length} opening${results.length === 1 ? '' : 's'}: ${totalMoves} moves, ${totalCards} new practice cards.`,
     );
   };
 
   const handleCatalogSynced = (result: ImportRepertoireOutput) => {
     setBanner(
-      `Synced "${result.repertoire.title}": ${result.nodeCount} moves, ${result.newCardCount} new FSRS cards (existing progress preserved).`,
+      `Synced "${result.repertoire.title}": ${result.nodeCount} moves, ${result.newCardCount} new practice cards (existing progress preserved).`,
     );
   };
 
@@ -384,7 +384,7 @@ export function App() {
 
   const renderRepertoireQueue = (compact = false) => (
     <RepertoireQueue
-      title="Openings Queue"
+      title="My Openings"
       repertoires={repertoires}
       statsByRepertoire={statsByRepertoire}
       selectedId={selectedId}
@@ -670,7 +670,7 @@ export function App() {
           <>
             <TelemetryHeader
               title="Chess Lab"
-              badge="FSRS v4"
+              badge="Offline Trainer"
               isOnline={isOnline}
               streak={streak}
               dueCount={totalDue}
@@ -763,8 +763,9 @@ export function App() {
                   <div className="flex min-w-0 items-center gap-2 text-slate-300">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-teal-400" />
                     <span>
-                      <strong className="text-slate-100">Welcome!</strong> Everything runs locally —
-                      learn lines below, drill with FSRS, or scan games with Stockfish.
+                      <strong className="text-slate-100">Welcome!</strong> Everything saves locally in
+                      your browser — learn opening lines, spot common traps, practice from memory,
+                      or scan past games.
                     </span>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -960,7 +961,7 @@ export function App() {
                   ],
                 ],
                 [
-                  'Puzzles, Drill & Mistakes',
+                  'Puzzles, Practice & Mistakes',
                   [
                     ['H', 'Show hint arrow'],
                     ['Space', 'Show solution / continue'],
