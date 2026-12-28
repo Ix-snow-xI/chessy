@@ -38,7 +38,7 @@ async function playBoardMove(
 function queueItem(page: Page, title: string): Locator {
   return page
     .getByRole('main')
-    .locator('div.lg\\:block', { hasText: 'Openings Queue' })
+    .locator('div.lg\\:block', { hasText: 'My Openings' })
     .getByText(title, { exact: true });
 }
 
@@ -81,7 +81,11 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await expect(main.locator('text=Session reviews completed').locator('..')).toContainText('2');
     await page.waitForTimeout(100);
     await page.reload();
-    await page.getByRole('button', { name: /Practice/i }).click();
+    await page
+      .getByRole('main')
+      .locator('header')
+      .getByRole('button', { name: 'Practice', exact: true })
+      .click();
     await expect(page.getByRole('button', { name: 'Flashcard Jump' })).toHaveClass(
       /text-emerald-400/,
     );
@@ -206,8 +210,8 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('ArrowRight');
     }
-    await expect(page.getByRole('button', { name: /^3\. Bc4\b/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^3\. Bb5\b/ })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Bc4', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bb5', exact: true })).toBeHidden();
 
     // 2. Lichess Study URL fetch (mocked API route)
     await page.route('**/api/study/test1234.pgn', async (route) => {
@@ -243,12 +247,9 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await expect(dialog).toBeHidden();
     await queueItem(page, 'Queen Gambit Study').click();
     await expect(page.getByRole('heading', { name: 'Queen Gambit Study', level: 2 })).toBeVisible();
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press('ArrowRight');
-    }
-    await expect(page.getByText('Choose Continuation')).toBeVisible();
-    await expect(page.getByRole('button', { name: '2...e6 Main', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^2\.\.\.c6\b/ })).toBeVisible();
+    await expect(page.getByText('Chapters (2)')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'e6', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'c6', exact: true }).first()).toBeVisible();
   });
 
   test('M2: Real Stockfish WASM scan on pasted blunder game, offline drill, practice & delete', async ({
@@ -415,8 +416,35 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     // Escape closes the Opening Library modal
     await page.locator('aside').getByRole('button', { name: 'Library' }).click();
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator('svg[role="img"]').first()).toBeVisible();
+    const detailsToggle = dialog.getByRole('button', { name: /Details & chapters/i }).first();
+    await expect(detailsToggle).toHaveAttribute('aria-expanded', 'false');
+    await detailsToggle.click();
+    await expect(detailsToggle).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+  });
+
+  test('Traps & Ideas: watch setup, solve interactive trap, and read cheat sheet', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const main = page.getByRole('main');
+    await expect(page.getByRole('heading', { name: 'Italian Game', level: 2 })).toBeVisible();
+
+    // Open Traps & Ideas tab
+    await main.locator('header').getByRole('button', { name: 'Traps & Ideas', exact: true }).click();
+    await expect(main.getByText('Watch & Punish Traps')).toBeVisible();
+    await expect(main.getByText('Your Goals')).toBeVisible();
+    await expect(main.getByText('Watch Out For')).toBeVisible();
+    await expect(main.getByText('Key Squares & Plans')).toBeVisible();
+
+    // Wait for Blackburne Shilling trap auto-play to finish, then play 4. Nxd4!
+    await expect(main.getByText(/Trap to Avoid · Refute Blackburne Shilling Trap/)).toBeVisible();
+    await expect(main.getByText(/Watching setup…/)).toBeHidden({ timeout: 10_000 });
+    await playBoardMove(page, main, 'f3', 'd4', 'white');
+    await expect(main.getByText(/Solved · Nxd4/)).toBeVisible();
+    await expect(main.getByText(/Never take the bait with 4\. Nxe5\?\? Qg5!/)).toBeVisible();
   });
 
   test('Puzzles: solve starter puzzle, verify progress increments, and import valid JSON pack', async ({
@@ -494,8 +522,8 @@ test.describe('Chess Lab Milestone 0–3 E2E flows', () => {
     await playBoardMove(page, main, 'e2', 'e4', 'white');
     await expect(main.getByText(/^1\. e4\s*· Italian Game$/)).toBeVisible();
 
-    // Finding #3: Switching openings after "Drill this line" clears Free Run and records FSRS
-    await page.getByRole('button', { name: 'Drill this line' }).click();
+    // Finding #3: Switching openings after "Practice this chapter" clears Free Run and records FSRS
+    await page.getByTitle('Practice this chapter').click();
     await expect(main.getByText('Free Run', { exact: true })).toBeVisible();
     await queueItem(page, 'Sicilian Defense: Najdorf').click();
     await expect(

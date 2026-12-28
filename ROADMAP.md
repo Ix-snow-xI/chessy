@@ -88,7 +88,7 @@
   - Spec: Create pure-SVG `src/components/MiniBoard.tsx` (~50 lines, zero Chessground instances) rendering a FEN thumbnail oriented for the opening's color. Update `OpeningCatalogModal.tsx` keeping the top search & filter bar intact; each card shows `MiniBoard` tabiya thumbnail, Opening Title, color indicator, friendly `vibe` badge, `"N chapters"` & `"M traps"` pill, 1-line `summary`, and collapsible `"Details & chapters"` toggle revealing variation chips, full theoretical description, and ECO code. Humanize UI labels across `App.tsx`, `RepertoireQueue.tsx`, and `LessonView.tsx`: mode tabs `Learn` -> `Traps & Ideas` -> `Practice` (replacing `Drill (FSRS)`), header badge softened from `FSRS v4` to `Offline Trainer`, sidebar heading renamed from `Repertoire Queue` to `My Openings`, welcome banner copy simplified to plain English, and `Ply N` replaced with `Move N`.
   - Done: `npm run build`, `npm test`, and `bash scripts/verify.sh` pass with `MiniBoard`, progressive cards, and humanized labels.
 
-- [ ] **T17 — Update and expand Playwright E2E tests for redesigned opening flow**
+- [x] **T17 — Update and expand Playwright E2E tests for redesigned opening flow**
   - Files: `tests/e2e/flows.spec.ts`
   - Spec: Update E2E selectors for `Practice` tab, always-visible chapter list + full move strip (replacing `Choose Continuation`), and humanized labels (`My Openings`, `Move N`). Add E2E coverage for `Traps & Ideas` interactive trap solving and progressive-disclosure Library cards (`Details & chapters` toggle + `MiniBoard`). Run `npm run test:e2e` and `bash scripts/verify.sh` until `VERIFY_OK`.
   - Done: `npm run test:e2e` and `bash scripts/verify.sh` pass with `VERIFY_OK`.

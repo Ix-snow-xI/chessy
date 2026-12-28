@@ -46,8 +46,8 @@ test.describe('Chess Lab smoke', () => {
     await expect(page.getByRole('button', { name: /Save/i })).toBeHidden();
     await page.keyboard.press('Home');
 
-    // 4. Drill mode renders board and H triggers hint
-    await page.getByRole('button', { name: /Drill \(FSRS\)/i }).click();
+    // 4. Practice mode renders board and H triggers hint
+    await page.getByRole('main').locator('header').getByRole('button', { name: 'Practice', exact: true }).click();
     await expect(page.getByRole('button', { name: /Hint/i })).toBeVisible();
     await page.keyboard.press('h');
     await expect(page.getByRole('button', { name: /Hint/i })).toBeDisabled();

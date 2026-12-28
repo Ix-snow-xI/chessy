@@ -154,7 +154,7 @@ export function LessonView({
     );
   }, [variationEntries, variationQuery]);
 
-  // Auto-land on Main Line at move 1 when opening a repertoire
+  // Auto-land on Main Line at Start (before move 1) when opening a repertoire
   useEffect(() => {
     if (autoLandedRepIdRef.current === repertoire.id) return;
     if (variationEntries.length === 0) return;
@@ -163,7 +163,7 @@ export function LessonView({
     if (!firstNode || firstNode.repertoireId !== repertoire.id) return;
     autoLandedRepIdRef.current = repertoire.id;
     setSelectedVariationId(mainVar.id);
-    setCurrentNodeId(firstNode.id);
+    setCurrentNodeId(null);
   }, [repertoire.id, variationEntries]);
 
   const selectVariation = (v: RepertoireVariation) => {
