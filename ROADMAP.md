@@ -57,7 +57,7 @@
   - Spec: Extend `CatalogOpening` in `src/data/catalog/types.ts` with `OpeningCheatSheet` (`yourGoals: string[]; watchOutFor: string[]; keySquaresOrPlans: string[]`), `OpeningTrap` (`title: string; kind: 'set' | 'avoid'; setupUcis: string[]; puzzlePly: number; expectedUci: string; explanation: string; arrows: Arrow[]`), plus temporarily optional `summary?: string`, `vibe?: string`, `cheatSheet?: OpeningCheatSheet`, `traps?: OpeningTrap[]`. Re-export these types from `src/data/catalog/index.ts`. Author curated `summary`, `vibe`, `cheatSheet`, and 2–4 authentic legal traps for every opening in `src/data/catalog/whiteE4.ts`. Extend `tests/unit/catalog.test.ts` to validate legal UCI/FEN moves (`isSafeUciFen`) and non-empty metadata for every populated opening.
   - Done: `npm test` and `bash scripts/verify.sh` pass with all `whiteE4.ts` openings validated.
 
-- [ ] **T11 — Author traps, cheatSheets, summaries, and vibes for whiteD4Flank.ts**
+- [x] **T11 — Author traps, cheatSheets, summaries, and vibes for whiteD4Flank.ts**
   - Files: `src/data/catalog/whiteD4Flank.ts`, `tests/unit/catalog.test.ts`
   - Spec: Author curated `summary`, `vibe`, `cheatSheet`, and 2–4 authentic legal `traps` (`kind: 'set' | 'avoid'`, legal `setupUcis` + `expectedUci`, coaching `explanation`, `arrows`) for every opening in `src/data/catalog/whiteD4Flank.ts`. Ensure `tests/unit/catalog.test.ts` validates every move and `isSafeUciFen`.
   - Done: `npm test` and `bash scripts/verify.sh` pass with all `whiteD4Flank.ts` openings validated.

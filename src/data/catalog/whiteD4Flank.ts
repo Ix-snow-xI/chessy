@@ -10,6 +10,89 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Positional', 'Solid', 'Closed'],
     description:
       "Cornerstone 1.d4 opening fighting for central supremacy, covering the QGD Exchange, 4...Nxd5, Tarrasch, Queen's Gambit Accepted, Slav, Semi-Slav, Albin Countergambit, Chigorin, and Baltic defenses.",
+    summary:
+      "The gold-standard 1.d4 opening that challenges Black's center on move 2 with c4, unlocking classic minority attacks, central breaks, and active piece play.",
+    vibe: 'Principled, authoritative, and endlessly classy—grind opponents down structurally or punish greedy pawn-grabbers.',
+    cheatSheet: {
+      yourGoals: [
+        'Use c4 to pressure d5 and seize the c-file and central dark squares.',
+        'In QGD Exchange structures (cxd5 exd5), choose between the queenside minority attack (b4-b5) or central f3 + e4 break.',
+        'Against QGA (2...dxc4), recover c4 smoothly with e3 + Bxc4 while building a dominant center.',
+      ],
+      watchOutFor: [
+        'The QGD Elephant Trap: grabbing d5 prematurely with Nxd5?? drops the queen to ...Nxd5 Bxd8 Bb4+!.',
+        'Letting Black hold the c4 pawn with ...b5 in the Slav if you forget to play 5.a4!.',
+        'Playing 4.e3? against the Albin Countergambit (2...e5 3.dxe5 d4), which walks into ...Bb4+ and ...dxe3!.',
+      ],
+      keySquaresOrPlans: [
+        'Pile pressure onto d5 with Nc3 and Bg5 while controlling e4.',
+        'In the Slav (2...c6 3.Nf3 Nf6 4.Nc3 dxc4), use 5.a4! to stop ...b5 before recapturing on c4.',
+        'Punish early Baltic (2...Bf5) or Chigorin (2...Nc6) setups with immediate cxd5 and Qa4+/Nc3.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Avoid the QGD Elephant Trap',
+        kind: 'avoid',
+        setupUcis: [
+          'd2d4',
+          'd7d5',
+          'c2c4',
+          'e7e6',
+          'b1c3',
+          'g8f6',
+          'c1g5',
+          'b8d7',
+          'c4d5',
+          'e6d5',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'e2e3',
+        explanation:
+          'Never capture 6. Nxd5?? here—Black springs 6...Nxd5! 7. Bxd8 Bb4+ 8. Qd2 Bxd2+ 9. Kxd2 Kxd8 and wins a full piece. Develop solidly with 6. e3! instead.',
+        arrows: [
+          { from: 'e2', to: 'e3', color: 'green' },
+          { from: 'c3', to: 'd5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Trap the Rook vs Greedy ...b5 in QGA',
+        kind: 'set',
+        setupUcis: [
+          'd2d4',
+          'd7d5',
+          'c2c4',
+          'd5c4',
+          'e2e3',
+          'b7b5',
+          'a2a4',
+          'c7c6',
+          'a4b5',
+          'c6b5',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'd1f3',
+        explanation:
+          '6. Qf3! slices down the long a8-h1 diagonal to attack the trapped a8 rook. Black cannot defend a8 without losing a piece (6...Nc6 7. Qxc6+ Bd7).',
+        arrows: [
+          { from: 'd1', to: 'f3', color: 'green' },
+          { from: 'f3', to: 'a8', color: 'red' },
+        ],
+      },
+      {
+        title: 'Baltic Defense Qa4+ Intermezzo',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'c8f5', 'c4d5', 'f5b1'],
+        puzzlePly: 7,
+        expectedUci: 'd1a4',
+        explanation:
+          'Don’t blindly recapture 4. Rxb1—play 4. Qa4+! first to force an awkward queenside concession like 4...c6 before taking on b1 with a strong central edge.',
+        arrows: [
+          { from: 'd1', to: 'a4', color: 'green' },
+          { from: 'a4', to: 'e8', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'QGD Exchange Variation (Carlsbad)',
       'QGD 4...Nxd5 Sideline',
@@ -226,6 +309,91 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Solid', 'System', 'Positional'],
     description:
       "Ultra-reliable, easy-to-learn 1.d4 system with Bf4 and a rock-solid pawn pyramid, covering Black's Classical ...d5, early ...c5 & ...Qb6, ...Bf5 symmetry, ...e6 & ...Bd6, ...c6, King's Indian, and Anti-London ...Nh5.",
+    summary:
+      'A rock-solid, low-theory 1.d4 system that develops Bf4 outside the pawn chain and builds a fortified d4-e3-c3 pyramid before attacking on the h-file or e5 outpost.',
+    vibe: 'Calm, reliable, and sneaky—lull opponents into autopilot, then launch a vicious e5 or h-file attack.',
+    cheatSheet: {
+      yourGoals: [
+        'Develop 2.Bf4 before 3.e3 so your dark-squared bishop never gets trapped behind your pawns.',
+        'Build the c3-d4-e3 pyramid, plant a knight on e5, and aim Bd3 straight at h7.',
+        'Against ...Bd6, retreat to Bg3 so ...Bxg3 hxg3 opens the h-file for your h1 rook.',
+      ],
+      watchOutFor: [
+        'Greedy ...Qb6 attacks on b2—after 2...c5 3.e3 Nc6 4.c3 Qb6 5.Qb3 c4 6.Qc2 Bf5, avoid 7.Qxf5?? Qxb2! and retreat 7.Qc1!.',
+        'In the Anti-London (1.d4 Nf6 2.Bf4 Nh5 3.Bg5 h6 4.Bh4 g5), play 5.e3! using Qxh5 tactics rather than panicking.',
+        'Neglecting b7 when Black copies with ...Bf5—switch to c4! + Qb3! to punish Black’s weakened queenside.',
+      ],
+      keySquaresOrPlans: [
+        'The e5 square is your anchor—cement Ne5 with f4 and swing Qf3 or Rf3-h3.',
+        'Use c4 + Qb3 whenever Black plays an early ...Bf5.',
+        'Against 1...Nf6 2.Bf4 g6, switch into Jobava-style Nc3 + h4-h5! to attack the fianchetto.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Avoid the Poisoned f5 Bishop Trap',
+        kind: 'avoid',
+        setupUcis: [
+          'd2d4',
+          'd7d5',
+          'c1f4',
+          'c7c5',
+          'e2e3',
+          'b8c6',
+          'c2c3',
+          'd8b6',
+          'd1b3',
+          'c5c4',
+          'b3c2',
+          'c8f5',
+        ],
+        puzzlePly: 13,
+        expectedUci: 'c2c1',
+        explanation:
+          'Never grab 7. Qxf5??—Black unleashes 7...Qxb2! trapping the a1 rook (8. Qc2 Qxa1). Calmly retreat 7. Qc1! and prepare Nd2 + e4.',
+        arrows: [
+          { from: 'c2', to: 'c1', color: 'green' },
+          { from: 'c2', to: 'f5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Punish Anti-London ...g5 with 5.e3!',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c1f4', 'f6h5', 'f4g5', 'h7h6', 'g5h4', 'g7g5'],
+        puzzlePly: 9,
+        expectedUci: 'e2e3',
+        explanation:
+          '5. e3! uses the queen’s x-ray on h5: if Black captures 5...gxh4??, 6. Qxh5 wins the pawn back and leaves Black’s kingside shattered.',
+        arrows: [
+          { from: 'e2', to: 'e3', color: 'green' },
+          { from: 'd1', to: 'h5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Trap the Greedy Queen on b2',
+        kind: 'set',
+        setupUcis: [
+          'd2d4',
+          'd7d5',
+          'c1f4',
+          'c7c5',
+          'e2e3',
+          'c5d4',
+          'e3d4',
+          'd8b6',
+          'b1c3',
+          'b6b2',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'c3b5',
+        explanation:
+          '6. Nb5! springs the trap on Black’s greedy queen—threatening both 7. Nc7+ (forking king and rook) and 7. Rb1/a3 to trap the queen.',
+        arrows: [
+          { from: 'c3', to: 'b5', color: 'green' },
+          { from: 'b5', to: 'c7', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Classical ...d5 2...Nf6 Setup',
       'Early ...c5 & ...Qb6',
@@ -401,6 +569,110 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Positional', 'Solid', 'Closed'],
     description:
       "Grandmaster favorite combining Queen's Gambit central pressure with a deadly g2 fianchetto bishop, covering the Closed Catalan, Open Catalan, 4...Bb4+ check, Tarrasch ...c5, Slav-Catalan, and ...b6 Fianchetto.",
+    summary:
+      "A grandmaster powerhouse pairing Queen's Gambit central pressure with a g2 fianchetto bishop that exerts relentless long-diagonal force even at the cost of a wing pawn.",
+    vibe: 'Sophisticated, patient, and suffocating—gambit a wing pawn and watch your g2 sniper paralyze Black’s queenside.',
+    cheatSheet: {
+      yourGoals: [
+        'Plant Bg2 on the h1-a8 diagonal to target d5, c6, and b7 simultaneously.',
+        'In the Open Catalan (4...dxc4), prioritize rapid development (O-O, Qc2, Rd1) and Ne5! discovery tactics.',
+        'In the Closed Catalan (4...Be7 6...Nbd7), prepare e4! with Qc2, Nbd2, and Rd1.',
+      ],
+      watchOutFor: [
+        'Allowing Black to solidify c4 with ...b5 and ...Bb7 without counterplay—hit back immediately with Ne5! or a4.',
+        'In 3...c5 4.Nf3 cxd4 5.Nxd4 d5 6.Bg2 e5, avoid 7.Nb5? which loses to 7...Qa5+ 8.N1c3 d4!.',
+        'Trading off your precious g2 bishop for Black’s light-squared bishop without gaining central control.',
+      ],
+      keySquaresOrPlans: [
+        'The h1-a8 diagonal is your superhighway—pair Bg2 with Qc2 and Rd1.',
+        'Use Ne5! in Open Catalan positions to unmask Bg2 onto c6 and b7.',
+        'Against the Slav-Catalan (4...c6), reroute Nfd2! to clear the g2 diagonal and break with e4.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Unleash Bg2 with Ne5! in Open Catalan',
+        kind: 'set',
+        setupUcis: [
+          'd2d4',
+          'g8f6',
+          'c2c4',
+          'e7e6',
+          'g2g3',
+          'd7d5',
+          'f1g2',
+          'd5c4',
+          'g1f3',
+          'a7a6',
+          'e1g1',
+          'b8c6',
+          'e2e3',
+          'c8d7',
+          'd1e2',
+          'b7b5',
+          'f1d1',
+          'a8b8',
+        ],
+        puzzlePly: 19,
+        expectedUci: 'f3e5',
+        explanation:
+          '10. Ne5! opens the g2 bishop straight onto the c6 knight and b7 pawn. After 10...Nxe5 11. dxe5, White blasts open the center with a ferocious initiative.',
+        arrows: [
+          { from: 'f3', to: 'e5', color: 'green' },
+          { from: 'g2', to: 'c6', color: 'red' },
+        ],
+      },
+      {
+        title: 'Punish Greedy ...b5 with 6.Ne5!',
+        kind: 'set',
+        setupUcis: [
+          'd2d4',
+          'g8f6',
+          'c2c4',
+          'e7e6',
+          'g2g3',
+          'd7d5',
+          'f1g2',
+          'd5c4',
+          'g1f3',
+          'b7b5',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'f3e5',
+        explanation:
+          'Trying to cling to c4 with 5...b5?! walks into 6. Ne5!—unleashing the g2 bishop directly at the unprotected a8 rook (6...c6 7. Nxc6 wins!).',
+        arrows: [
+          { from: 'f3', to: 'e5', color: 'green' },
+          { from: 'g2', to: 'a8', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid the ...Qa5+ Knight Fork Trap',
+        kind: 'avoid',
+        setupUcis: [
+          'd2d4',
+          'g8f6',
+          'c2c4',
+          'e7e6',
+          'g2g3',
+          'c7c5',
+          'g1f3',
+          'c5d4',
+          'f3d4',
+          'd7d5',
+          'f1g2',
+          'e6e5',
+        ],
+        puzzlePly: 13,
+        expectedUci: 'd4f3',
+        explanation:
+          'Never jump 7. Nb5?? here—7...Qa5+ 8. N1c3 d4! pins and wins the knight. Retreat 7. Nf3! to attack e5 and undermine Black’s center with O-O and e3.',
+        arrows: [
+          { from: 'd4', to: 'f3', color: 'green' },
+          { from: 'd4', to: 'b5', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Closed Catalan (4...Be7 6...dxc4)',
       'Solid Closed Catalan (6...Nbd7)',
@@ -582,6 +854,102 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Positional', 'Hypermodern', 'Solid'],
     description:
       'Flexible flank opening controlling d5 from the wing, covering the Reversed Sicilian, Closed Reversed Sicilian, Symmetrical English, Anglo-Indian Mikenas-Carls, Caro-Kann, Agincourt, Dutch, and Modern setups.',
+    summary:
+      'A hypermodern 1.c4 flank opening that clamps down on d5 from the side, blending Reversed Sicilian queenside expansion with Catalan-style light-square domination.',
+    vibe: 'Chameleon-like, cerebral, and patient—keep central pawns flexible and unleash devastating diagonal pressure.',
+    cheatSheet: {
+      yourGoals: [
+        'Control the d5 square from move 1 with c4, Nc3, and g3-Bg2.',
+        'In Closed Reversed Sicilian lines (1...e5 2.Nc3 Nc6), launch a queenside storm with Rb1 and b4-b5.',
+        'Against 1...Nf6 2.Nc3 e6, seize the center immediately with 3.e4! (Mikenas-Carls Attack).',
+      ],
+      watchOutFor: [
+        'In Reversed Dragon lines (1.c4 e5 2.Nc3 Nf6 3.g3 c6 4.Nf3 e4 5.Nd4 d5 6.cxd5 Qb6), never grab 7.dxc6??—7...Qxd4! wins a knight.',
+        'Letting Black play ...d5 without contesting it; always maintain pressure on d5 or meet it with cxd5/e4.',
+        'Pushing d4 prematurely in the Symmetrical English before O-O leaves your center exposed.',
+      ],
+      keySquaresOrPlans: [
+        'The d5 square is your strategic anchor—aim Nc3, Bg2, and Nd5 onto it.',
+        'Use Rb1 and b4-b5 to crack open Black’s queenside in Reversed Sicilian structures.',
+        'Against 1...g6 + ...e5 + ...f5, deploy the Botvinnik setup with e4, Nge2, and Nd5.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Avoid the Reversed Dragon Knight Blunder',
+        kind: 'avoid',
+        setupUcis: [
+          'c2c4',
+          'e7e5',
+          'b1c3',
+          'g8f6',
+          'g2g3',
+          'c7c6',
+          'g1f3',
+          'e5e4',
+          'f3d4',
+          'd7d5',
+          'c4d5',
+          'd8b6',
+        ],
+        puzzlePly: 13,
+        expectedUci: 'd4b3',
+        explanation:
+          'Never greedily capture 7. dxc6??—Black plays 7...Qxd4! and wins a whole piece. Save the knight with 7. Nb3! before undermining e4 with d3.',
+        arrows: [
+          { from: 'd4', to: 'b3', color: 'green' },
+          { from: 'd5', to: 'c6', color: 'red' },
+        ],
+      },
+      {
+        title: 'Punish 4...Ne4 in the Mikenas-Carls',
+        kind: 'set',
+        setupUcis: [
+          'c2c4',
+          'g8f6',
+          'b1c3',
+          'e7e6',
+          'e2e4',
+          'd7d5',
+          'e4e5',
+          'f6e4',
+          'c3e4',
+          'd5e4',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'd1g4',
+        explanation:
+          '6. Qg4! hits both the overextended e4 pawn and g7 simultaneously. If 6...Qd4 7. Nf3! wins a crucial tempo and collects e4 cleanly.',
+        arrows: [
+          { from: 'd1', to: 'g4', color: 'green' },
+          { from: 'g4', to: 'e4', color: 'red' },
+        ],
+      },
+      {
+        title: 'Target f7 Against 5...Nb4',
+        kind: 'set',
+        setupUcis: [
+          'c2c4',
+          'c7c5',
+          'g1f3',
+          'g8f6',
+          'b1c3',
+          'd7d5',
+          'c4d5',
+          'f6d5',
+          'e2e4',
+          'd5b4',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'f1c4',
+        explanation:
+          '6. Bc4! develops with a laser beam at f7—Black’s knight jump to b4 achieves nothing after 6...Nd3+ 7. Ke2 Nf4+ 8. Kf1, leaving White ready to dominate with d4.',
+        arrows: [
+          { from: 'f1', to: 'c4', color: 'green' },
+          { from: 'c4', to: 'f7', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Reversed Sicilian (1...e5 2...Nf6)',
       'Reversed Closed Sicilian (1...e5 2...Nc6)',
@@ -791,6 +1159,97 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Hypermodern', 'Positional', 'Solid'],
     description:
       "Hypermodern 1.Nf3 opening that attacks the center from the flanks with double fianchettoes, covering the Réti Declined, Advance (2...d4), Accepted (2...dxc4), Slav Setup, King's Indian Reversed, Symmetrical 1...c5, and Dutch 1...f5.",
+    summary:
+      "A hypermodern 1.Nf3 opening that attacks the center from afar with 2.c4 and double fianchettoes, waiting for Black to overcommit before slicing their center apart.",
+    vibe: 'Fluid, deceptive, and geometric—invite your opponent to grab space, then dismantle it from the flanks.',
+    cheatSheet: {
+      yourGoals: [
+        'Control e5 and d4 with 1.Nf3, then challenge Black’s d5 pawn with 2.c4!.',
+        'Deploy the double fianchetto (g3-Bg2 and b3-Bb2) to create crossfire on d5 and e5.',
+        'Against 2...d4 (Advance), undermine the wedge immediately with 3.b4! and e3.',
+      ],
+      watchOutFor: [
+        'In the Réti Advance (2...d4 3.b4 f6 4.e3 e5 5.c5 a5 6.Qa4+ Bd7 7.b5 Bxc5 8.Qc4 Qe7 9.exd4 exd4+), never block with 10.Be2??—10...d3! wins the pinned bishop.',
+        'Letting Black hold the c4 pawn with ...b5 in the Réti Accepted; strike immediately with a4!.',
+        'In the Lisitsyn Gambit vs 1...f5 (2.d3 Nf6 3.e4!), remember 6.Ng5! + h4-h5 to crack open Black’s kingside.',
+      ],
+      keySquaresOrPlans: [
+        'Crossfire on d5 and e5 from Bb2 and Bg2 is the engine of the Réti.',
+        'Against 2...dxc4, recover the pawn smoothly with e3 + Bxc4 and push d4 after O-O and Rd1.',
+        'Against 1...Nf6, transpose flexibly into a King’s Indian Attack (g3-Bg2-d3-e4).',
+      ],
+    },
+    traps: [
+      {
+        title: 'Lisitsyn Gambit Kingside Onslaught',
+        kind: 'set',
+        setupUcis: [
+          'g1f3',
+          'f7f5',
+          'd2d3',
+          'g8f6',
+          'e2e4',
+          'f5e4',
+          'd3e4',
+          'f6e4',
+          'f1d3',
+          'e4f6',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'f3g5',
+        explanation:
+          '6. Ng5! threatens Nxh7 and Bg6+ immediately. Black’s kingside is already weakened by ...f5, allowing White to follow with h4-h5 and rip open the h-file.',
+        arrows: [
+          { from: 'f3', to: 'g5', color: 'green' },
+          { from: 'g5', to: 'h7', color: 'red' },
+        ],
+      },
+      {
+        title: 'Undermine Greedy ...b5 in Réti Accepted',
+        kind: 'set',
+        setupUcis: ['g1f3', 'd7d5', 'c2c4', 'd5c4', 'e2e3', 'b7b5'],
+        puzzlePly: 7,
+        expectedUci: 'a2a4',
+        explanation:
+          '4. a4! immediately shatters Black’s attempt to cling to c4. After 4...c6 5. axb5 cxb5 6. Nc3, Black cannot defend b5 without losing the a8 rook to Qf3 or Nxb5.',
+        arrows: [
+          { from: 'a2', to: 'a4', color: 'green' },
+          { from: 'a4', to: 'b5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid the Pinned-Bishop Trap in Réti Advance',
+        kind: 'avoid',
+        setupUcis: [
+          'g1f3',
+          'd7d5',
+          'c2c4',
+          'd5d4',
+          'b2b4',
+          'f7f6',
+          'e2e3',
+          'e7e5',
+          'c4c5',
+          'a7a5',
+          'd1a4',
+          'c8d7',
+          'b4b5',
+          'f8c5',
+          'a4c4',
+          'd8e7',
+          'e3d4',
+          'e5d4',
+        ],
+        puzzlePly: 19,
+        expectedUci: 'e1d1',
+        explanation:
+          'Never block the check with 10. Be2??—10...d3! wins the pinned bishop on the spot. Step out with 10. Kd1! so Re1 comes with devastating force.',
+        arrows: [
+          { from: 'e1', to: 'd1', color: 'green' },
+          { from: 'f1', to: 'e2', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Réti Declined (2...e6)',
       'Réti Advance Variation (2...d4)',
@@ -978,6 +1437,67 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Aggressive', 'Tactical', 'Positional'],
     description:
       'Offbeat, dangerous 1.d4 Nf6 2.Bg5 surprise weapon that sidesteps main-line Indian theory, covering 2...Ne4 (3...d5 and 3...c5), 2...e6, 2...c5, 2...d5, 2...g6, and 2...b6.',
+    summary:
+      'A razor-sharp 1.d4 Nf6 2.Bg5 surprise weapon that bypasses mainstream Indian defenses and threatens to double Black’s f-pawns on move 3.',
+    vibe: 'Streetwise, aggressive, and unconventional—drag opponents out of their book on move 2 and thrive in messy tactics.',
+    cheatSheet: {
+      yourGoals: [
+        'Threaten Bxf6 on move 2; happily double Black’s f-pawns after 2...d5 or 2...g6.',
+        'Against 2...e6, seize the full center immediately with 3.e4! and prepare Qd2 + O-O-O.',
+        'Against 2...Ne4, retreat 3.Bf4! and later challenge e4 with Bd3 or f3.',
+      ],
+      watchOutFor: [
+        'After 2...Ne4, avoid 3.Bh4?—Black traps or harasses the bishop with 3...g5 4.Bg3 h5!.',
+        'After 2...Ne4 3.Bf4 c5 4.f3 Qa5+ 5.c3 Nf6 6.d5 Qb6, protect b2 cleanly with 7.Bc1! instead of dropping d5 or b2.',
+        'Taking on f6 automatically vs 2...e6 without seizing e4 first.',
+      ],
+      keySquaresOrPlans: [
+        'Against 2...c5 3.d5 Qb6, gambit b2 with 4.Nc3!—after 4...Qxb2 5.Bd2, White gets massive central compensation and Rb1.',
+        'In 2...Ne4 3.Bf4 g5?, punish Black’s overextension with 4.Be5! hitting the h8 rook.',
+        'In 2...e6 3.e4 h6 4.Bxf6 Qxf6, castle queenside and launch a fast kingside pawn storm.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Trap the Queen on the Poisoned b2 Pawn',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c1g5', 'c7c5', 'd4d5', 'd8b6', 'b1c3', 'b6b2'],
+        puzzlePly: 9,
+        expectedUci: 'g5d2',
+        explanation:
+          '5. Bd2! protects c3 and sets up 6. Rb1 to chase Black’s trapped queen while White takes over the entire center with e4 and f4.',
+        arrows: [
+          { from: 'g5', to: 'd2', color: 'green' },
+          { from: 'a1', to: 'b1', color: 'red' },
+        ],
+      },
+      {
+        title: 'Punish Early ...g5 with 4.Be5!',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c1g5', 'f6e4', 'g5f4', 'g7g5'],
+        puzzlePly: 7,
+        expectedUci: 'f4e5',
+        explanation:
+          '4. Be5! hits the h8 rook and forces weakening moves like 4...f6—walking into 5. e3! threatening 6. Qh5#!',
+        arrows: [
+          { from: 'f4', to: 'e5', color: 'green' },
+          { from: 'e5', to: 'h8', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid the 3.Bh4? Bishop Trap vs ...Ne4',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c1g5', 'f6e4'],
+        puzzlePly: 5,
+        expectedUci: 'g5f4',
+        explanation:
+          'Never retreat 3. Bh4?—Black plays 3...g5 4. Bg3 h5! and either traps your bishop or wrecks your kingside. Retreat 3. Bf4! to eye c7 safely.',
+        arrows: [
+          { from: 'g5', to: 'f4', color: 'green' },
+          { from: 'g5', to: 'h4', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       '2...Ne4 3...d5 Classical Main Line',
       '2...Ne4 3...c5 Sharp Counterplay',
@@ -1157,6 +1677,80 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Aggressive', 'System', 'Tactical'],
     description:
       'Dynamic modern twist on the London combining Nc3 and Bf4 to threaten Nb5 forks and rapid kingside attacks, covering 3...e6, 3...c5, 3...Bf5, 3...a6, 3...g6, 3...c6, and the 1...Nf6 move order.',
+    summary:
+      'A punchy modern twist on the London pairing Nc3 and Bf4 to threaten instant Nb5-c7+ forks alongside an explosive h4-h5 kingside storm.',
+    vibe: 'Street-smart, fearless, and explosive—turn a solid d4 shell into a tactical street fight.',
+    cheatSheet: {
+      yourGoals: [
+        'Deploy Nc3 and Bf4 rapidly to threaten Nb5 and Nxc7+ forks.',
+        'Against 3...g6, launch 4.e3 and 5.h4-h5!—sacrificing the h-file exchange with Rxh5! if Black captures.',
+        'Against ...Bf5 or ...Bg4, strike with f3 + g4 + h4 to drive Black’s pieces backward.',
+      ],
+      watchOutFor: [
+        'After 1.d4 d5 2.Nc3 Nf6 3.Bf4 c5, avoid rushing 4.Nb5? (which meets 4...Qa5+!) or 4.dxc5? (4...d4!); solidify with 4.e3!.',
+        'Overextending g4-h4 without defending d4 with e3 first.',
+        'Forgetting ...Bb4+ or ...Qa5+ counterchecks when jumping Nb5.',
+      ],
+      keySquaresOrPlans: [
+        'The c7 square is target #1—pair Bf4 and Nb5 early against 3...e6.',
+        'Against fianchettoes (...g6), h4-h5 and Rxh5! blasts open the h-file for Qxh5 and Bd3.',
+        'Castle queenside (Qd2 + O-O-O) in sharp lines to bring the h1 rook into the attack.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Spring the c7 Fork Threat (4.Nb5!)',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'b1c3', 'g8f6', 'c1f4', 'e7e6'],
+        puzzlePly: 7,
+        expectedUci: 'c3b5',
+        explanation:
+          '4. Nb5! teams up with the f4 bishop to threaten 5. Nxc7+, forking Black’s king and a8 rook. Black is forced into awkward rim moves like 4...Na6.',
+        arrows: [
+          { from: 'c3', to: 'b5', color: 'green' },
+          { from: 'b5', to: 'c7', color: 'red' },
+        ],
+      },
+      {
+        title: 'The Jobava h-File Exchange Sacrifice',
+        kind: 'set',
+        setupUcis: [
+          'd2d4',
+          'd7d5',
+          'b1c3',
+          'g8f6',
+          'c1f4',
+          'g7g6',
+          'e2e3',
+          'f8g7',
+          'h2h4',
+          'e8g8',
+          'h4h5',
+          'f6h5',
+        ],
+        puzzlePly: 13,
+        expectedUci: 'h1h5',
+        explanation:
+          '7. Rxh5! smashes open the h-file—after 7...gxh5 8. Qxh5, White brings Bd3 and Nf3 into an unstoppable kingside mating attack.',
+        arrows: [
+          { from: 'h1', to: 'h5', color: 'green' },
+          { from: 'd1', to: 'h5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid Premature 4.Nb5? vs 3...c5',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'd7d5', 'b1c3', 'g8f6', 'c1f4', 'c7c5'],
+        puzzlePly: 7,
+        expectedUci: 'e2e3',
+        explanation:
+          'Unlike 3...e6, jumping 4. Nb5? here runs into 4...Qa5+! and 4. dxc5? gives up the center to 4...d4!. Play 4. e3! to keep d4 rock-solid and eye Ne5.',
+        arrows: [
+          { from: 'e2', to: 'e3', color: 'green' },
+          { from: 'c3', to: 'b5', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Main Line 3...e6 (4.Nb5 Fork)',
       'Counterattack 3...c5',
@@ -1330,6 +1924,99 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Solid', 'System', 'Positional'],
     description:
       'Classic, easy-to-learn 1.d4 system aiming for a powerful e4 central break or Colle-Zukertort kingside attack, covering Classical 3...e6, Colle-Zukertort vs ...b6, early ...Bf5, early ...Bg4, Slav-style ...c6, Fianchetto ...g6, and 3...c5.',
+    summary:
+      'A disciplined, low-theory 1.d4 system that builds a sturdy d4-e3-c3 pyramid behind Nf3 and Bd3 before launching an explosive e3-e4 central break or Colle-Zukertort kingside attack.',
+    vibe: 'Patient, methodical, and deceptively lethal—coil your pieces quietly, then blow open the board toward h7.',
+    cheatSheet: {
+      yourGoals: [
+        'Build Nf3, e3, Bd3, c3, Nbd2, and O-O, then play dxc5 + e4! to unleash the c1 bishop.',
+        'Against ...b6 / ...Bb7 (Colle-Zukertort), play b3 + Bb2, plant Ne5!, and storm with f4 + Rf3-h3.',
+        'Against early ...Bf5 or ...Bg4 before ...e6, immediately punish Black’s weakened queenside with c4! and Qb3!.',
+      ],
+      watchOutFor: [
+        'In the Classical Colle (1.d4 d5 2.Nf3 Nf6 3.e3 e6 4.Bd3 c5 5.c3 Nc6 6.Nbd2 Bd6 7.O-O O-O), take 8.dxc5! before pushing 9.e4! so you win a tempo on Bd6 and avoid an isolated d-pawn.',
+        'Playing automatic c3 when Black plays 3...Bg4 or 3...Bf5—strike immediately with 4.c4!.',
+        'Pushing e4 before O-O and Nbd2 leave your center and king fully protected.',
+      ],
+      keySquaresOrPlans: [
+        'The e4 break is the signature weapon of the Classical Colle.',
+        'In the Colle-Zukertort, aim Bb2 + Bd3 + Ne5 + f4 straight at Black’s castled king.',
+        'Against early 3...c5 4.c3 Nc6 5.Nbd2 Bg4, unpin and attack with 6.Qa4! and Bb5.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Punish Early 3...Bg4 with 5.Qb3!',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'g1f3', 'g8f6', 'e2e3', 'c8g4', 'c2c4', 'e7e6'],
+        puzzlePly: 9,
+        expectedUci: 'd1b3',
+        explanation:
+          '5. Qb3! exploits the absent c8 bishop to attack b7 immediately, forcing Black into passive concessions like 5...Qc8 or 5...b6.',
+        arrows: [
+          { from: 'd1', to: 'b3', color: 'green' },
+          { from: 'b3', to: 'b7', color: 'red' },
+        ],
+      },
+      {
+        title: 'The Colle-Zukertort e5 Outpost Lock',
+        kind: 'set',
+        setupUcis: [
+          'd2d4',
+          'd7d5',
+          'g1f3',
+          'g8f6',
+          'e2e3',
+          'e7e6',
+          'f1d3',
+          'b7b6',
+          'b2b3',
+          'c8b7',
+          'c1b2',
+          'f8d6',
+          'e1g1',
+          'b8d7',
+          'b1d2',
+          'e8g8',
+        ],
+        puzzlePly: 17,
+        expectedUci: 'f3e5',
+        explanation:
+          '9. Ne5! plants the knight on an unassailable central outpost while Bb2 and Bd3 point straight at Black’s kingside—next comes f4 and Rf3-h3!',
+        arrows: [
+          { from: 'f3', to: 'e5', color: 'green' },
+          { from: 'd3', to: 'h7', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid Premature 8.e4?! Before dxc5',
+        kind: 'avoid',
+        setupUcis: [
+          'd2d4',
+          'd7d5',
+          'g1f3',
+          'g8f6',
+          'e2e3',
+          'e7e6',
+          'f1d3',
+          'c7c5',
+          'c2c3',
+          'b8c6',
+          'b1d2',
+          'f8d6',
+          'e1g1',
+          'e8g8',
+        ],
+        puzzlePly: 15,
+        expectedUci: 'd4c5',
+        explanation:
+          'Don’t rush 8. e4?! right away—8...cxd4 9. cxd4 dxe4 leaves you with an isolated d4 pawn. Play 8. dxc5! Bxc5 first to win a tempo before 9. e4!.',
+        arrows: [
+          { from: 'd4', to: 'c5', color: 'green' },
+          { from: 'e3', to: 'e4', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Classical Colle (3...e6 4.Bd3 c5)',
       'Colle-Zukertort vs ...b6 (4...b6)',
@@ -1499,6 +2186,84 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Positional', 'Solid', 'System'],
     description:
       'Flexible, low-theory 1.d4 Nf6 2.Nf3 system pinning Black with 3.Bg5, covering 3...c5, 3...Be7, 3...d5, 3...h6, 3...b6, the King’s Indian 2...g6, and Classical 2...d5.',
+    summary:
+      'A flexible, low-theory 1.d4 Nf6 2.Nf3 system pinning Black with 3.Bg5 before building a rock-solid e3-c3-Nbd2-Bd3 attacking setup.',
+    vibe: 'Smooth, practical, and quietly venomous—sidestep endless theory and cruise straight into an easy kingside attack.',
+    cheatSheet: {
+      yourGoals: [
+        'Pin the f6 knight with 3.Bg5, then build e3, c3, Nbd2, and Bd3.',
+        'Plant your knight on e5, back it up with f4, and swing Qf3 or Rf3-h3 toward h7.',
+        'Against 2...g6 (King’s Indian), switch gears with 4.Nbd2 and 5.e4! to seize the full center.',
+      ],
+      watchOutFor: [
+        'In 3...c5 4.e3 Qb6, don’t panic about b2—gambit it with 5.Nbd2! Qxb2 6.Bd3 and punish Black’s offside queen.',
+        'After 2...d5 3.Bg5 Ne4, avoid 4.Bh4? (which allows ...g5 + ...h5!); retreat 4.Bf4! safely.',
+        'Trading on f6 automatically after 3...Be7 without gaining central control.',
+      ],
+      keySquaresOrPlans: [
+        'The e5 outpost is your centerpiece—occupy it with Ne5! + f4 once Black castles.',
+        'In the 5.Nbd2! Qxb2 gambit, use Nc4! and Nfe5 to seize a massive lead in development.',
+        'Against 2...d5 3.Bg5 Ne4 4.Bf4, challenge the knight with Nbd2 and open the h-file with Bg3 if Black plays ...Bd6.',
+      ],
+    },
+    traps: [
+      {
+        title: 'The 3...c5 Poisoned b2 Gambit',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'g1f3', 'e7e6', 'c1g5', 'c7c5', 'e2e3', 'd8b6'],
+        puzzlePly: 9,
+        expectedUci: 'b1d2',
+        explanation:
+          '5. Nbd2! coolly gambits the poisoned b2 pawn. If Black grabs 5...Qxb2, White develops effortlessly with Bd3, O-O, Nc4, and Rb1.',
+        arrows: [
+          { from: 'b1', to: 'd2', color: 'green' },
+          { from: 'b6', to: 'b2', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid the 4.Bh4? Trap vs ...Ne4',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'g1f3', 'd7d5', 'c1g5', 'f6e4'],
+        puzzlePly: 7,
+        expectedUci: 'g5f4',
+        explanation:
+          'Never retreat 4. Bh4?—Black can chase and trap the bishop with ...g5 and ...h5!. Play 4. Bf4! to eye c7 and keep the h2-b8 diagonal open.',
+        arrows: [
+          { from: 'g5', to: 'f4', color: 'green' },
+          { from: 'g5', to: 'h4', color: 'red' },
+        ],
+      },
+      {
+        title: 'Harass the Offside Queen with Nc4!',
+        kind: 'set',
+        setupUcis: [
+          'd2d4',
+          'g8f6',
+          'g1f3',
+          'e7e6',
+          'c1g5',
+          'c7c5',
+          'e2e3',
+          'd8b6',
+          'b1d2',
+          'b6b2',
+          'f1d3',
+          'c5d4',
+          'e3d4',
+          'f8e7',
+          'e1g1',
+          'b2b6',
+        ],
+        puzzlePly: 17,
+        expectedUci: 'd2c4',
+        explanation:
+          '9. Nc4! leaps forward with tempo against Black’s wandering queen, preparing Nfe5 and dominating the center.',
+        arrows: [
+          { from: 'd2', to: 'c4', color: 'green' },
+          { from: 'c4', to: 'b6', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Sharp 3...c5 Counterplay',
       'Classical 3...Be7',
@@ -1673,6 +2438,116 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['System', 'Hypermodern', 'Aggressive'],
     description:
       "Bobby Fischer's universal 1.Nf3 & 2.g3 attacking system featuring Bg2, d3, Nbd2, e4-e5, and a kingside storm, covering Classical 2...Nf6 3...e6, ...c6 & ...Bg4, ...Bf5, early ...c5, Reversed French 1...c5, Symmetrical 1...Nf6, and 1...e6.",
+    summary:
+      "Bobby Fischer's universal 1.Nf3 and 2.g3 attacking system that castles rapidly, plays d3-Nbd2-e4-e5, and unleashes the classic Nf1-h2-g4 kingside assault.",
+    vibe: 'Patient, elastic, and ferocious—absorb Black’s queenside play, lock the center with e5, and swarm the enemy king.',
+    cheatSheet: {
+      yourGoals: [
+        'Fianchetto with g3-Bg2, castle early, and prepare d3 + Nbd2 + e4!.',
+        'Lock the center with e5! when Black plays ...d5 and ...e6, driving f6 away.',
+        'Execute the Fischer transfer: Re1, Nf1-h2-g4, h4-h5, and Bf4/Qd2.',
+      ],
+      watchOutFor: [
+        'Against ...Bf5 setups (1.Nf3 d5 2.g3 Nf6 3.Bg2 Bf5 4.O-O e6 5.d3 h6 6.Nbd2 Be7), avoid rushing 7.e4? before 7.Qe1!—7...dxe4 8.dxe4 Nxe4 loses a pawn.',
+        'Pushing d4 too early instead of d3—keep the g2 diagonal open and e4-e5 intact.',
+        'Ignoring Black’s queenside ...b5-b4 expansion when needed; use a4 to slow it down.',
+      ],
+      keySquaresOrPlans: [
+        'e5 is the critical space wedge—once e4-e5 lands, shift every piece to the kingside.',
+        'Use Qe1! before e4! against ...Bf5 setups so e4 hits the bishop with tempo.',
+        'After 8.exd5 Nxd5 9.Re1 f6 against early ...c5, play 10.c3! to prepare a central d4 blast.',
+      ],
+    },
+    traps: [
+      {
+        title: 'The Fischer e5! Space Wedge',
+        kind: 'set',
+        setupUcis: [
+          'g1f3',
+          'd7d5',
+          'g2g3',
+          'g8f6',
+          'f1g2',
+          'e7e6',
+          'e1g1',
+          'f8e7',
+          'd2d3',
+          'e8g8',
+          'b1d2',
+          'c7c5',
+          'e2e4',
+          'b8c6',
+          'f1e1',
+          'b7b5',
+        ],
+        puzzlePly: 17,
+        expectedUci: 'e4e5',
+        explanation:
+          '9. e5! kicks the f6 knight away, claims massive kingside space, and clears the path for Nf1-h2-g4 and h4.',
+        arrows: [
+          { from: 'e4', to: 'e5', color: 'green' },
+          { from: 'e5', to: 'f6', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid Dropping e4 vs ...Bf5 (7.Qe1!)',
+        kind: 'avoid',
+        setupUcis: [
+          'g1f3',
+          'd7d5',
+          'g2g3',
+          'g8f6',
+          'f1g2',
+          'c8f5',
+          'e1g1',
+          'e7e6',
+          'd2d3',
+          'h7h6',
+          'b1d2',
+          'f8e7',
+        ],
+        puzzlePly: 13,
+        expectedUci: 'd1e1',
+        explanation:
+          'Don’t rush 7. e4?—7...dxe4 8. dxe4 Nxe4 drops a clean pawn. Play 7. Qe1! first to defend e4 and dodge queen trades so 8. e4! lands with tempo.',
+        arrows: [
+          { from: 'd1', to: 'e1', color: 'green' },
+          { from: 'e2', to: 'e4', color: 'red' },
+        ],
+      },
+      {
+        title: 'Prepare d4! Against Exposed ...f6',
+        kind: 'set',
+        setupUcis: [
+          'g1f3',
+          'd7d5',
+          'g2g3',
+          'c7c5',
+          'f1g2',
+          'b8c6',
+          'e1g1',
+          'e7e5',
+          'd2d3',
+          'g8f6',
+          'b1d2',
+          'f8e7',
+          'e2e4',
+          'e8g8',
+          'e4d5',
+          'f6d5',
+          'f1e1',
+          'f7f6',
+        ],
+        puzzlePly: 19,
+        expectedUci: 'c2c3',
+        explanation:
+          '10. c3! prepares an immediate d4 break to rip open the center and a2-g8 diagonal while Black’s king is weakened by ...f6.',
+        arrows: [
+          { from: 'c2', to: 'c3', color: 'green' },
+          { from: 'd3', to: 'd4', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Classical Setup (2...Nf6 3...e6)',
       'Slav / ...c6 & ...Bg4 Setup',
@@ -1856,6 +2731,101 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Aggressive', 'Hypermodern', 'Tactical'],
     description:
       "Unconventional, aggressive 1.f4 flank opening seizing control of e5 right away (a Dutch Defense with an extra tempo), covering Dutch Reversed 1...d5, From's Gambit 1...e5, 1...Nf6, 1...c5, 1...g6, 1...d6, and 1...b6.",
+    summary:
+      "An aggressive 1.f4 flank opening—a Classical Dutch with an extra tempo—that seizes e5 immediately and swings the queen via Qe1-h4 to attack Black's kingside.",
+    vibe: 'Rebellious, fiery, and asymmetric—take opponents out of book on move 1 and hunt their king down the f-file and h4.',
+    cheatSheet: {
+      yourGoals: [
+        'Control the e5 square from move 1 using f4, Nf3, and often b3 + Bb2.',
+        'In Classical Dutch Reversed structures, castle early, play d3, and transfer Qe1-h4!.',
+        'Against 1...d6 2.Nf3 Nc6, seize central space with 3.e4! and pin c6 with Bb5 to win e5.',
+      ],
+      watchOutFor: [
+        'From’s Gambit (1.f4 e5 2.fxe5 d6 3.exd6 Bxd6): never skip 4.Nf3!, or 4...Qh4+! triggers an instant mating disaster.',
+        'Pushing g3 or g4 carelessly while your e1-h4 diagonal is unguarded.',
+        'Allowing Black to break freely with ...e5 without enough pieces defending e5.',
+      ],
+      keySquaresOrPlans: [
+        'The e5 square is your anchor—aim f4, Nf3, and Bb2 right at it.',
+        'Use Qe1-h4 to target h7 and support Ng5/f5 attacks.',
+        'Against From’s Gambit (3...Bxd6 4.Nf3 g5), counterattack the center with 5.d4! and meet ...g4 with 6.Ng5!.',
+      ],
+    },
+    traps: [
+      {
+        title: "Avoid From's Gambit Fool's-Mate Trap",
+        kind: 'avoid',
+        setupUcis: ['f2f4', 'e7e5', 'f4e5', 'd7d6', 'e5d6', 'f8d6'],
+        puzzlePly: 7,
+        expectedUci: 'g1f3',
+        explanation:
+          'Never allow 4...Qh4+!—playing 4. Nc3?? or 4. g3?? walks straight into 4...Qh4+! 5. g3 Qxg3+! 6. hxg3 Bxg3#. Guard h4 immediately with 4. Nf3!.',
+        arrows: [
+          { from: 'g1', to: 'f3', color: 'green' },
+          { from: 'd8', to: 'h4', color: 'red' },
+        ],
+      },
+      {
+        title: "From's Gambit 9.Nh3! Queen-Check Trap",
+        kind: 'set',
+        setupUcis: [
+          'f2f4',
+          'e7e5',
+          'f4e5',
+          'd7d6',
+          'e5d6',
+          'f8d6',
+          'g1f3',
+          'g7g5',
+          'd2d4',
+          'g5g4',
+          'f3g5',
+          'f7f5',
+          'e2e4',
+          'h7h6',
+          'e4e5',
+          'd6e7',
+        ],
+        puzzlePly: 17,
+        expectedUci: 'g5h3',
+        explanation:
+          '9. Nh3! sets a lethal tactical trap: if Black captures 9...gxh3??, 10. Qh5+ Kf8 shatters Black’s kingside completely!',
+        arrows: [
+          { from: 'g5', to: 'h3', color: 'green' },
+          { from: 'd1', to: 'h5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Open the f-File vs 1...d6 (9.fxe5!)',
+        kind: 'set',
+        setupUcis: [
+          'f2f4',
+          'd7d6',
+          'g1f3',
+          'b8c6',
+          'e2e4',
+          'e7e5',
+          'f1b5',
+          'c8d7',
+          'b1c3',
+          'g8f6',
+          'd2d3',
+          'f8e7',
+          'e1g1',
+          'e8g8',
+          'b5c6',
+          'd7c6',
+        ],
+        puzzlePly: 17,
+        expectedUci: 'f4e5',
+        explanation:
+          '9. fxe5! opens the f-file for White’s rook and wins the e5 pawn cleanly after 9...dxe5 10. Nxe5!',
+        arrows: [
+          { from: 'f4', to: 'e5', color: 'green' },
+          { from: 'f1', to: 'f7', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Dutch Reversed (1...d5)',
       "From's Gambit (1...e5)",
@@ -2049,6 +3019,78 @@ export const WHITE_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Hypermodern', 'Positional', 'Tactical'],
     description:
       "Bent Larsen's razor-sharp hypermodern 1.b3 opening placing a laser bishop on b2 to strike at e5 and g7, covering Modern 1...e5 (2...Nc6 & 2...d6), Classical 1...d5, Indian 1...Nf6, English 1...c5, Symmetrical 1...b6, and 1...e6.",
+    summary:
+      "Bent Larsen's razor-sharp hypermodern 1.b3 weapon that unleashes a sniper bishop on b2 to slice across the a1-h8 diagonal toward e5 and Black's kingside.",
+    vibe: 'Creative, offbeat, and razor-sharp—snipe across the long diagonal and outplay opponents in unscripted battles.',
+    cheatSheet: {
+      yourGoals: [
+        'Plant Bb2 on the a1-h8 diagonal immediately to pressure e5 and g7.',
+        'Against 1...e5 2.Bb2 Nc6, play 3.e3 + 4.Bb5! (a Reversed Nimzo-Indian with an extra tempo) and route Na3-c4.',
+        'Against 1...Nf6 2.Bb2 g6, strike immediately with 3.e4! and 4.g3-Bg2.',
+      ],
+      watchOutFor: [
+        'In 1.b3 e5 2.Bb2 Nc6 3.e3 Nf6 4.Bb5 Bd6, avoid 5.Nc3?—blocking your own b2 sniper bishop! Play 5.Na3! instead.',
+        'Letting Black’s 1...e5 + ...d5 center stand unchallenged without f4 or c4 counterplay.',
+        'Playing passively against 1...d5; follow e3 + Nf3 with c4! + Nc3 + d4!.',
+      ],
+      keySquaresOrPlans: [
+        'Keep the a1-h8 diagonal clear for your b2 sniper bishop.',
+        'Use Na3-c4 or Na3-c2 instead of Nc3 when ...e5 is on the board.',
+        'Against 1...c5 2.Bb2 Nc6 3.e3 Nf6, clamp down on e5 with 4.f4! and 5.Bb5.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Reversed Nimzo-Indian Pin (4.Bb5!)',
+        kind: 'set',
+        setupUcis: ['b2b3', 'e7e5', 'c1b2', 'b8c6', 'e2e3', 'g8f6'],
+        puzzlePly: 7,
+        expectedUci: 'f1b5',
+        explanation:
+          '4. Bb5! pins the c6 knight defending e5, putting immediate pressure on Black’s center just like a Nimzo-Indian with an extra tempo.',
+        arrows: [
+          { from: 'f1', to: 'b5', color: 'green' },
+          { from: 'b2', to: 'e5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Avoid Blocking the b2 Sniper (5.Na3!)',
+        kind: 'avoid',
+        setupUcis: ['b2b3', 'e7e5', 'c1b2', 'b8c6', 'e2e3', 'g8f6', 'f1b5', 'f8d6'],
+        puzzlePly: 9,
+        expectedUci: 'b1a3',
+        explanation:
+          'Never block your own powerhouse b2 bishop with 5. Nc3?. Play 5. Na3! to keep the a1-h8 diagonal wide open and jump to c4 next.',
+        arrows: [
+          { from: 'b1', to: 'a3', color: 'green' },
+          { from: 'b1', to: 'c3', color: 'red' },
+        ],
+      },
+      {
+        title: 'Punish Greedy ...exf4 with 6.Bxg7!',
+        kind: 'set',
+        setupUcis: [
+          'b2b3',
+          'e7e5',
+          'c1b2',
+          'b8c6',
+          'e2e3',
+          'd7d5',
+          'f1b5',
+          'f8d6',
+          'f2f4',
+          'e5f4',
+        ],
+        puzzlePly: 11,
+        expectedUci: 'b2g7',
+        explanation:
+          '5...exf4?? falls straight into the classic Larsen trap: 6. Bxg7! wins the h8 rook (6...Qh4+ 7. Kf1 leaves Black completely busted).',
+        arrows: [
+          { from: 'b2', to: 'g7', color: 'green' },
+          { from: 'g7', to: 'h8', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Modern 1...e5 2...Nc6 (4.Bb5)',
       'Modern 1...e5 2...d6',
