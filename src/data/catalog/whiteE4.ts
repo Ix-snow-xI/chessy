@@ -1271,6 +1271,10 @@ export const WHITE_E4_OPENINGS: CatalogOpening[] = [
   7. Nc3 { Develop actively and eye Nd5! [%cal Gb1c3,Gc3d5] }
   7... Nxe4
   8. Nd5 { Fork Black's queen and c7 with a winning attack! [%cal Gc3d5,Rd5e7,Rd5c7] [%csl Rd5] }
+  8... Qc5
+  9. Qe2! { Defend c4, pin the e4 knight, and keep the threat on c7 alive! [%cal Gd1e2,Ge2c4,Re2e4] }
+  9... Kd8
+  10. Qxe4 { Capture the knight cleanly with a decisive extra piece and overwhelming attack! [%cal Ge2e4] }
 )
 3. d4! { The Urusov Gambit: offer the e4 pawn to open lines and unleash a fierce developmental attack! [%cal Gd2d4,Rd4e5] [%csl Gd4] }
 3... exd4

@@ -1578,6 +1578,12 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
   6... Nc6 { Develop rapidly and pressure d4! [%cal Gb8c6,Rc6d4] }
   7. Nf3
   7... Bg4 { Pin f3 to pile up on d4 with a great position! [%cal Gc8g4,Rg4f3] }
+  8. Be2 { White unpins the knight and prepares to castle kingside. }
+  8... Nf6 { Develop harmoniously and reinforce e4 and d5. [%cal Gg8f6] }
+  9. O-O
+  9... O-O { Castle safely with solid dark-square control and pressure on d4. [%cal Ge8g8] }
+  10. Qd2
+  10... Ne4! { Leap into the e4 outpost, hitting c3 while activating the g7 bishop! [%cal Gf6e4,Re4c3,Gg7d4] [%csl Ge4] }
 )
 (2. Nc3 { Korchnoi / 2.Nc3 Anti-Dutch: White prepares Bg5 or e4 immediately. }
   2... Nf6 { Control e4 and stop 3.e4 from coming free. [%cal Gg8f6,Gf6e4] }
@@ -1591,6 +1597,12 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
   6... Bd6 { Place the bishop on its active diagonal. [%cal Gf8d6] }
   7. Qf3
   7... g6 { Defend f5 solidly and prepare ...O-O and ...Be6. [%cal Gg7g6] }
+  8. Nge2 { White develops the knight flexibly toward f4 or g3. }
+  8... O-O { Castle safely out of the center. [%cal Ge8g8] }
+  9. O-O
+  9... Be6 { Develop the bishop to guard d5 and f5 harmoniously. [%cal Gc8e6,Ge6d5] }
+  10. Nf4
+  10... Bf7 { Tuck the bishop safely on f7, reinforcing d5 and the kingside! [%cal Ge6f7,Gf7d5] }
 )
 (2. Bf4 { London vs Dutch: White develops outside the pawn chain. }
   2... Nf6 { Control e4 and develop naturally. [%cal Gg8f6] }
@@ -1604,6 +1616,12 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
   6... d6 { Prepare ...Nc6 and ...e5 or ...Qe8! [%cal Gd7d6] }
   7. h3
   7... Nc6 { Prepare ...Qe8 and ...e5 with an active, flexible game. [%cal Gb8c6,Ge7e5] }
+  8. c4
+  8... Qe8 { The classic Leningrad queen maneuver: prepare the thematic ...e5 central break! [%cal Gd8e8,Ge7e5] [%csl Ge5] }
+  9. Nc3
+  9... e5! { Strike the center immediately, attacking the f4 bishop with tempo! [%cal Ge7e5,Re5f4] [%csl Ge5] }
+  10. Bh2
+  10... e4 { Gain kingside space, kick the f3 knight, and launch the attack! [%cal Ge5e4,Re4f3] }
 )
 2... Nf6 { Develop and fight for the e4 square. [%cal Gg8f6,Gf6e4] }
 3. Bg2

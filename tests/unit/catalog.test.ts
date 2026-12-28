@@ -9,6 +9,7 @@ import {
   type OpeningTag,
 } from '../../src/data/catalog';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
+import { extractVariations } from '../../src/core/chess/variations';
 import {
   ExerciseSchema,
   RepertoireNodeSchema,
@@ -97,6 +98,24 @@ describe('OPENING_CATALOG integrity', () => {
         expect(() => ExerciseSchema.parse(exercise), `${opening.id} invalid exercise ${key}`).not.toThrow();
       }
     }
+  });
+
+  it('has >= 16 ply (8 full moves) on every leaf variation across all 50 openings', () => {
+    const shortVariations: string[] = [];
+    for (const opening of OPENING_CATALOG) {
+      const parsed = importPgnToNodes(opening.pgn, opening.id, opening.color);
+      const variations = extractVariations(parsed.nodes);
+      expect(variations.length, `${opening.id} variations`).toBeGreaterThan(0);
+
+      for (const variation of variations) {
+        if (variation.leafNode.ply < 16) {
+          shortVariations.push(
+            `${opening.id} "${variation.name}" (${variation.leafNode.san}:${variation.leafNode.ply})`,
+          );
+        }
+      }
+    }
+    expect(shortVariations).toEqual([]);
   });
 });
 
