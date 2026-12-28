@@ -9,9 +9,6 @@ import {
   type OpeningCategory,
   type OpeningTag,
 } from '../../src/data/catalog';
-import { WHITE_E4_OPENINGS } from '../../src/data/catalog/whiteE4';
-import { WHITE_D4_FLANK_OPENINGS } from '../../src/data/catalog/whiteD4Flank';
-import { BLACK_E4_OPENINGS } from '../../src/data/catalog/blackE4';
 import { importPgnToNodes } from '../../src/core/chess/pgnImport';
 import { extractVariations } from '../../src/core/chess/variations';
 import {
@@ -124,48 +121,25 @@ describe('OPENING_CATALOG integrity', () => {
     expect(shortVariations).toEqual([]);
   });
 
-  it('populates summary, vibe, cheatSheet, and 2-4 legal traps for every whiteE4, whiteD4Flank, and blackE4 opening and any populated catalog opening', () => {
+  it('populates non-empty summary, vibe, cheatSheet, and 2-4 legal traps for all 50 catalog openings', () => {
     const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
-    const whiteE4Ids = new Set(WHITE_E4_OPENINGS.map((o) => o.id));
-    const whiteD4FlankIds = new Set(WHITE_D4_FLANK_OPENINGS.map((o) => o.id));
-    const blackE4Ids = new Set(BLACK_E4_OPENINGS.map((o) => o.id));
+    expect(OPENING_CATALOG).toHaveLength(50);
 
-    for (const opening of [...WHITE_E4_OPENINGS, ...WHITE_D4_FLANK_OPENINGS, ...BLACK_E4_OPENINGS]) {
-      expect(opening.summary, `${opening.id} missing summary`).toBeDefined();
-      expect(opening.vibe, `${opening.id} missing vibe`).toBeDefined();
-      expect(opening.cheatSheet, `${opening.id} missing cheatSheet`).toBeDefined();
-      expect(opening.traps, `${opening.id} missing traps`).toBeDefined();
-    }
-
-    const populated = OPENING_CATALOG.filter(
-      (o) =>
-        whiteE4Ids.has(o.id) ||
-        whiteD4FlankIds.has(o.id) ||
-        blackE4Ids.has(o.id) ||
-        o.summary !== undefined ||
-        o.vibe !== undefined ||
-        o.cheatSheet !== undefined ||
-        o.traps !== undefined,
-    );
-    expect(populated.length).toBeGreaterThanOrEqual(
-      WHITE_E4_OPENINGS.length + WHITE_D4_FLANK_OPENINGS.length + BLACK_E4_OPENINGS.length,
-    );
-
-    for (const opening of populated) {
-      expect(opening.summary?.trim().length ?? 0, `${opening.id} empty summary`).toBeGreaterThan(0);
-      expect(opening.vibe?.trim().length ?? 0, `${opening.id} empty vibe`).toBeGreaterThan(0);
+    for (const opening of OPENING_CATALOG) {
+      expect(opening.summary.trim().length, `${opening.id} empty summary`).toBeGreaterThan(0);
+      expect(opening.vibe.trim().length, `${opening.id} empty vibe`).toBeGreaterThan(0);
 
       const sheet = opening.cheatSheet;
       expect(sheet, `${opening.id} missing cheatSheet`).toBeDefined();
       for (const bucket of ['yourGoals', 'watchOutFor', 'keySquaresOrPlans'] as const) {
-        const items = sheet![bucket];
+        const items = sheet[bucket];
         expect(items.length, `${opening.id} cheatSheet.${bucket} empty`).toBeGreaterThan(0);
         for (const item of items) {
           expect(item.trim().length, `${opening.id} blank cheatSheet.${bucket} item`).toBeGreaterThan(0);
         }
       }
 
-      const traps = opening.traps ?? [];
+      const traps = opening.traps;
       expect(traps.length, `${opening.id} traps count`).toBeGreaterThanOrEqual(2);
       expect(traps.length, `${opening.id} traps count`).toBeLessThanOrEqual(4);
 

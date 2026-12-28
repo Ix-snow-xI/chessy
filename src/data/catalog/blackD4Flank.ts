@@ -10,6 +10,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Positional', 'Solid', 'Closed'],
     description:
       'Timeless classical pillar against 1.d4 built on a rock-solid d5 anchor, covering the Orthodox Defense, Harrwitz Attack, Exchange Variation, Ragozin, Catalan, and London System.',
+    summary:
+      "Anchor d5 solidly with 2...e6, unpin early with ...Be7, and free your game via Capablanca's ...Nd5 trade and ...e5 break.",
+    vibe: 'Classical, patient, rock-solid',
+    cheatSheet: {
+      yourGoals: [
+        'Anchor d5 with ...e6, unpin early with ...Be7, and castle kingside.',
+        'Wait for Bd3 before playing ...dxc4 so White loses a tempo.',
+        "Ease space with Capablanca's ...Nd5 trade and liberate c8 with ...e5 or ...c5.",
+      ],
+      watchOutFor: [
+        'Watch for the Elephant Trap if White grabs the d5 pawn while f6 appears pinned.',
+        'Avoid playing ...Nbd7 before ...Be7 if Bxf6 weakens your kingside or drops d5.',
+        "In the Exchange QGD (4.cxd5 exd5), counter White's minority attack (b4-b5).",
+      ],
+      keySquaresOrPlans: [
+        'd5 outpost and ...Nd5-c3 trades to relieve central congestion.',
+        '...c5 counterstrike against d4 in Harrwitz, Ragozin, and London setups.',
+        'Queenside ...b6/...Bb7 or Carlsbad ...Nf8-e6 regrouping in Exchange lines.',
+      ],
+    },
+    traps: [
+      {
+        title: 'The Elephant Trap',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'e7e6', 'b1c3', 'g8f6', 'c1g5', 'b8d7', 'c4d5', 'e6d5', 'c3d5'],
+        puzzlePly: 12,
+        expectedUci: 'f6d5',
+        explanation:
+          'White assumes f6 is pinned to the queen and grabs d5, but 6...Nxd5! wins a piece after 7.Bxd8 Bb4+! 8.Qd2 Bxd2+ 9.Kxd2 Kxd8.',
+        arrows: [
+          { from: 'f6', to: 'd5', color: 'green' },
+          { from: 'f8', to: 'b4', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Catalan ...a6 Before ...b5',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'e7e6', 'g1f3', 'g8f6', 'g2g3', 'f8e7', 'f1g2', 'e8g8', 'e1g1', 'd5c4', 'd1c2'],
+        puzzlePly: 14,
+        expectedUci: 'a7a6',
+        explanation:
+          'Playing 7...b5? prematurely allows 8.Ne5! or 8.a4 exploiting the pinned b-pawn along the long diagonal; play 7...a6 first to prepare ...b5 safely.',
+        arrows: [
+          { from: 'a7', to: 'a6', color: 'green' },
+          { from: 'g2', to: 'a8', color: 'red' },
+        ],
+      },
+      {
+        title: 'Exchange QGD ...Bxh2+ Sac',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'e7e6', 'b1c3', 'g8f6', 'c4d5', 'e6d5', 'c1g5', 'c7c6', 'e2e3', 'f8d6', 'f1d3', 'e8g8', 'g1e2', 'f8e8', 'e1g1'],
+        puzzlePly: 18,
+        expectedUci: 'd6h2',
+        explanation:
+          'With Nge2 instead of Nf3, g5 lacks protection: 9...Bxh2+! 10.Kxh2 Ng4+ 11.Kg1 Qxg5 wins a pawn and rips open White’s king.',
+        arrows: [
+          { from: 'd6', to: 'h2', color: 'green' },
+          { from: 'f6', to: 'g4', color: 'yellow' },
+        ],
+      },
+    ],
     variations: [
       'Orthodox Defense (4.Bg5 Be7 7.Rc1)',
       'Orthodox Queen Move (7.Qc2)',
@@ -195,6 +256,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Solid', 'Positional', 'Closed'],
     description:
       'Sturdy 2...c6 reply to the Queen’s Gambit that defends d5 while keeping the c8 bishop free, covering the Main Line 4...dxc4, 6.Ne5, 5.e4 Gambit, Exchange Slav, Slow Slav, 4.Qb3, and Fianchetto.',
+    summary:
+      'Fortify d5 with 2...c6 so your c8 bishop escapes to f5 outside the pawn chain, then grab c4 and expand with ...b5.',
+    vibe: 'Sturdy, pragmatic, counterpunching',
+    cheatSheet: {
+      yourGoals: [
+        'Keep the c8-h3 diagonal open with 2...c6 and develop ...Bf5 before ...e6.',
+        'Capture 4...dxc4 to force 5.a4, then solidify with ...e6 and ...Bb4.',
+        'Meet the 5.e4 Slav Gambit head-on with 5...b5! and ...Bb7.',
+      ],
+      watchOutFor: [
+        'Against 4.Qb3, capture 4...dxc4! before ...Bf5 so b7 never hangs to Qb3xb7.',
+        'In the 6.Ne5 Dutch Variation, challenge the knight immediately with 6...Nbd7 and 8...e5!.',
+        'Avoid playing ...e6 before ...Bf5 unless forced—trapping the c8 bishop defeats the Slav.',
+      ],
+      keySquaresOrPlans: [
+        'b4 outpost and ...Bb4 pinning c3 after White pushes 5.a4.',
+        '...c5 or ...e5 central breaks once kingside development is complete.',
+        'Semi-open h-file after ...Bf5-g6 Nxg6 hxg6 in the Slow Slav.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Take c4 Before ...Bf5 vs 4.Qb3',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'c7c6', 'g1f3', 'g8f6', 'd1b3'],
+        puzzlePly: 8,
+        expectedUci: 'd5c4',
+        explanation:
+          'Playing 4...Bf5? leaves b7 undefended against 5.Qxb7; capture 4...dxc4! first so White spends a tempo recapturing before 5...Bf5.',
+        arrows: [
+          { from: 'd5', to: 'c4', color: 'green' },
+          { from: 'b3', to: 'b7', color: 'red' },
+        ],
+      },
+      {
+        title: '6.Ne5 Central Collapse (8...Bxe4!)',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'c7c6', 'g1f3', 'g8f6', 'b1c3', 'd5c4', 'a2a4', 'c8f5', 'f3e5', 'e7e6', 'f2f3', 'f8b4', 'e2e4'],
+        puzzlePly: 16,
+        expectedUci: 'f5e4',
+        explanation:
+          'With c3 pinned by ...Bb4, White cannot defend e4: 8...Bxe4! 9.fxe4 Nxe4 wins two pawns and rips open White’s center.',
+        arrows: [
+          { from: 'f5', to: 'e4', color: 'green' },
+          { from: 'b4', to: 'e1', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Exchange Slav Queen Snatch on d4',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'c7c6', 'c4d5', 'c6d5', 'c1f4', 'd8b6', 'd1b3'],
+        puzzlePly: 10,
+        expectedUci: 'b6d4',
+        explanation:
+          'White defends b2 with 5.Qb3? instead of Nc3, leaving d4 unguarded; 5...Qxd4! wins a clean central pawn.',
+        arrows: [
+          { from: 'b6', to: 'd4', color: 'green' },
+          { from: 'b6', to: 'b2', color: 'yellow' },
+        ],
+      },
+    ],
     variations: [
       'Main Line Slav (4.Nc3 dxc4 5.a4 Bf5 6.e3)',
       'Dutch Variation (6.Ne5)',
@@ -370,6 +492,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Aggressive', 'Hypermodern', 'Tactical'],
     description:
       'Combative hypermodern weapon against 1.d4 aiming for a fierce kingside attack or central counterstrike against the Classical Mar del Plata, Petrosian, Sämisch, Four Pawns, Fianchetto, Averbakh, Makogonov, and London.',
+    summary:
+      'Fianchetto ...Bg7 and provoke d4-d5 with ...e5, then unleash a ferocious ...f5-f4 kingside pawn storm.',
+    vibe: 'Combative, sacrificial, explosive',
+    cheatSheet: {
+      yourGoals: [
+        'Fianchetto ...Bg7 and castle early before committing to ...e5 or ...c5.',
+        'Against d5 in the Classical, reroute ...Ne7, ...Nd7, and launch ...f5-f4.',
+        'Against f3/f4 systems, strike the base of White’s center with ...c5 and ...e6.',
+      ],
+      watchOutFor: [
+        'Never allow dxe5 dxe5 Qxd8 Rxd8 Nxe5 without tactical counterplay.',
+        'Against 6.Bg5 (Averbakh), play 6...c5! instead of 6...e5? which drops c7 after 9.Nd5!.',
+        'Protect c7 and d6 when White breaks on the queenside with c5 and Rc1.',
+      ],
+      keySquaresOrPlans: [
+        'f5-f4 pawn storm supported by ...g5, ...Rf7/...Ng6, and ...Nf6-h5.',
+        'c5 knight outpost (via ...a5 and ...Na6-c5) against the Petrosian or Makogonov.',
+        'Dark-square h8-a1 diagonal powered by ...Bg7 and ...c5/...exd4 breaks.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Hung g3 Bishop Trap (11...Nxg3!)',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'f8g7', 'e2e4', 'd7d6', 'g1f3', 'e8g8', 'f1e2', 'e7e5', 'd4d5', 'b8d7', 'c1g5', 'h7h6', 'g5h4', 'g6g5', 'h4g3', 'f6h5', 'f3e5'],
+        puzzlePly: 22,
+        expectedUci: 'h5g3',
+        explanation:
+          'White grabs e5 thinking h5 is overloaded, but 11...Nxg3! wins a piece because 12.Nxd7 Nxe2! 13.Qxe2 Bxd7 leaves Black ahead.',
+        arrows: [
+          { from: 'h5', to: 'g3', color: 'green' },
+          { from: 'g3', to: 'e2', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Four Pawns 11...Ng4! Counterstrike',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'f8g7', 'e2e4', 'd7d6', 'f2f4', 'e8g8', 'g1f3', 'c7c5', 'd4d5', 'e7e6', 'f1e2', 'e6d5', 'c4d5', 'f8e8', 'e4e5', 'd6e5', 'f4e5'],
+        puzzlePly: 22,
+        expectedUci: 'f6g4',
+        explanation:
+          'Pushing e5 leaves White’s center collapsing: 11...Ng4! piles on e5 with the rook, bishop, and knight to win the pawn back with a crushing initiative.',
+        arrows: [
+          { from: 'f6', to: 'g4', color: 'green' },
+          { from: 'g4', to: 'e5', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Strike 6...c5! Against Averbakh 6.Bg5',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'f8g7', 'e2e4', 'd7d6', 'f1e2', 'e8g8', 'c1g5'],
+        puzzlePly: 12,
+        expectedUci: 'c7c5',
+        explanation:
+          'Playing 6...e5? walks into 7.dxe5 dxe5 8.Qxd8 Rxd8 9.Nd5! forking c7 and pinning f6; strike White’s center immediately with 6...c5!.',
+        arrows: [
+          { from: 'c7', to: 'c5', color: 'green' },
+          { from: 'g5', to: 'd8', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Classical Mar del Plata (5.Nf3 O-O 6.Be2 e5 7.O-O)',
       'Classical Petrosian (7.d5)',
@@ -547,6 +730,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Positional', 'Hypermodern', 'Solid'],
     description:
       'Grandmaster favorite against 1.d4 that fights for e4 by pinning c3, covering the Rubinstein (4.e3), Classical (4.Qc2), Sämisch (4.a3), Kasparov (4.Nf3), Leningrad (4.Bg5), Spielmann (4.Qb3), and Kmoch (4.f3).',
+    summary:
+      'Pin c3 with 3...Bb4! to fight for e4, ready to double White’s c-pawns and blockade c4 while striking with ...d5 and ...c5.',
+    vibe: 'Hypermodern, structural, surgical',
+    cheatSheet: {
+      yourGoals: [
+        'Control e4 by pinning c3 with 3...Bb4 and castle kingside early.',
+        'Trade ...Bxc3+ only when it creates a target (like c4) or gains central tempi.',
+        'Strike White’s center with ...d5 and ...c5 before White builds a free e4 push.',
+      ],
+      watchOutFor: [
+        'Avoid surrendering the bishop pair needlessly if White can open the center safely.',
+        'Against 4.Qb3 (Spielmann), don’t retreat passively—counterattack with 4...c5! and ...Ne4.',
+        'Against 4.f3 (Kmoch), strike immediately with 4...d5! before White plays e4.',
+      ],
+      keySquaresOrPlans: [
+        'Weak doubled c4 pawn blockaded by ...c5, ...Nc6-a5, ...b6, and ...Ba6.',
+        '...dxc4 once White moves Bd3, followed by ...Qc7 and ...e5.',
+        'Dark-square blockade with ...c5, ...d6, and ...e5 in Leningrad 4.Bg5 lines.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Kmoch ...Qa5! Double Attack',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'b1c3', 'f8b4', 'f2f3', 'd7d5', 'a2a3', 'b4c3', 'b2c3', 'c7c5', 'c4d5', 'f6d5', 'd4c5'],
+        puzzlePly: 16,
+        expectedUci: 'd8a5',
+        explanation:
+          'Grabbing on c5 exposes White’s queenside: 8...Qa5! forks c3 and c5 (threatening ...Qxc3+ winning a1) and forces White on the defensive.',
+        arrows: [
+          { from: 'd8', to: 'a5', color: 'green' },
+          { from: 'a5', to: 'c3', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Stop e4 with 4...d5! vs 4.f3',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'b1c3', 'f8b4', 'f2f3'],
+        puzzlePly: 8,
+        expectedUci: 'd7d5',
+        explanation:
+          'Slow moves like 4...O-O? allow White to build a massive center with 5.e4!; challenge d4 immediately with 4...d5!.',
+        arrows: [
+          { from: 'd7', to: 'd5', color: 'green' },
+          { from: 'e2', to: 'e4', color: 'red' },
+        ],
+      },
+      {
+        title: 'Leningrad ...Qa5 Unpin & ...Nxd5!',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'b1c3', 'f8b4', 'c1g5', 'h7h6', 'g5h4', 'c7c5', 'd4d5', 'e6d5', 'c4d5', 'd7d6', 'e2e3', 'b8d7', 'f1d3', 'd8a5', 'g1e2'],
+        puzzlePly: 20,
+        expectedUci: 'f6d5',
+        explanation:
+          'After ...Qa5 unpins f6 and pins c3, 10...Nxd5! cleanly wins the central d5 pawn because c3 cannot move without dropping the knight or a1.',
+        arrows: [
+          { from: 'f6', to: 'd5', color: 'green' },
+          { from: 'a5', to: 'c3', color: 'yellow' },
+        ],
+      },
+    ],
     variations: [
       'Rubinstein Mainline (4.e3 O-O 5.Bd3)',
       'Rubinstein 5.Ne2 (4.e3 O-O 5.Ne2)',
@@ -712,6 +956,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Aggressive', 'Hypermodern', 'Tactical'],
     description:
       'Dynamic hypermodern defense that hands White a broad center only to dismantle it with ...Bg7 and ...c5, covering the Exchange (7.Nf3 & 7.Bc4), Russian System, 4.Bf4, 4.Bg5, Fianchetto, 4.e3, and 3.Nf3.',
+    summary:
+      'Invite White’s e4-d4 center with 3...d5, then tear it down using ...Bg7, ...c5, ...Qa5, and ...Nc6.',
+    vibe: 'Hypermodern, razor-sharp, counterattacking',
+    cheatSheet: {
+      yourGoals: [
+        'Meet 1.d4 Nf6 2.c4 g6 3.Nc3 with 3...d5! and exchange on c3 after e4.',
+        'Hammer White’s d4 pawn immediately with ...Bg7, ...c5, ...Qa5, and ...Nc6.',
+        'Trade queens when favorable—your queenside majority often dominates endgames.',
+      ],
+      watchOutFor: [
+        'Against 7.Bc4 c5 8.Ne2 Nc6 9.Be3 O-O 10.O-O Bg4 11.f3, don’t retreat—play 11...Na5!.',
+        'Don’t let White push d5 unchallenged; keep pressure on d4 with ...c5 and ...Nc6.',
+        'Against 4.Bg5, avoid 4...Bg7? (which drops d5); counterattack immediately with 4...Ne4!.',
+      ],
+      keySquaresOrPlans: [
+        'a8-h1 diagonal raked by the g7 bishop onto d4, c3, and b2.',
+        'Queenside 2-vs-1 majority (...a6, ...b5) in simplified Exchange endgames.',
+        '...Qa5 pinning c3 and hitting a2 in both Exchange and Bf4/3.Nf3 lines.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Modern Exchange 11...Na5! Counter-Stroke',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'd7d5', 'c4d5', 'f6d5', 'e2e4', 'd5c3', 'b2c3', 'f8g7', 'f1c4', 'c7c5', 'g1e2', 'b8c6', 'c1e3', 'e8g8', 'e1g1', 'c8g4', 'f2f3'],
+        puzzlePly: 22,
+        expectedUci: 'c6a5',
+        explanation:
+          'White tries to kick the g4 bishop with 11.f3, but 11...Na5! counterattacks the c4 bishop (12.fxg4? Nxc4 loses cleanly) so Black keeps full initiative.',
+        arrows: [
+          { from: 'c6', to: 'a5', color: 'green' },
+          { from: 'a5', to: 'c4', color: 'yellow' },
+        ],
+      },
+      {
+        title: '4.Bf4 Pin & ...Nxd5! Shot',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'd7d5', 'c1f4', 'f8g7', 'e2e3', 'c7c5', 'd4c5', 'd8a5', 'c4d5'],
+        puzzlePly: 14,
+        expectedUci: 'f6d5',
+        explanation:
+          'With c3 pinned by ...Qa5 and attacked by ...Bg7, 7...Nxd5! crushes White because 8.Qxd5? Bxc3+ 9.bxc3 Qxc3+ wins the a1 rook.',
+        arrows: [
+          { from: 'f6', to: 'd5', color: 'green' },
+          { from: 'a5', to: 'c3', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Refute 4.Bg5 Pin with 4...Ne4!',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'd7d5', 'c1g5'],
+        puzzlePly: 8,
+        expectedUci: 'f6e4',
+        explanation:
+          'Passive 4...Bg7? drops the d5 pawn after 5.Bxf6 Bxf6 6.cxd5; counterattack g5 and c3 simultaneously with 4...Ne4!.',
+        arrows: [
+          { from: 'f6', to: 'e4', color: 'green' },
+          { from: 'e4', to: 'g5', color: 'yellow' },
+        ],
+      },
+    ],
     variations: [
       'Exchange Classical (7.Nf3)',
       'Exchange Modern (7.Bc4)',
@@ -889,6 +1194,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Tactical', 'Solid', 'Closed'],
     description:
       'Ultra-dynamic hybrid of the Slav and QGD built on the c6-d5-e6 pawn triangle, covering the Meran Variation, Anti-Meran 6.Qc2, Moscow 5.Bg5, Marshall Gambit 5.e4, 5.g3, 5.Qb3, and 5.cxd5.',
+    summary:
+      'Build the c6-d5-e6 triangle and wait for Bd3 before taking 6...dxc4, launching ...b5, ...Bb7, and ...c5!.',
+    vibe: 'Complex, tactical, ambitious',
+    cheatSheet: {
+      yourGoals: [
+        'Form the c6-d5-e6 triangle and develop ...Nbd7 before deciding on ...dxc4.',
+        'In the Meran, take 6...dxc4 after 6.Bd3, then expand with ...b5!, ...Bb7, ...a6, and ...c5!.',
+        'Meet 5.Bg5 with 5...h6! (Moscow) to secure the bishop pair after 6.Bxf6 Qxf6.',
+      ],
+      watchOutFor: [
+        'Against the 5.e4 Marshall Gambit, don’t cling passively—pin c3 with 6...Bb4! and strike with ...c5.',
+        'In the Meran, never skip 10...c5! after 10.e4 or White will crush you with e5.',
+        'Watch for e4-e5 forks on d6/f6 before your pieces are castled.',
+      ],
+      keySquaresOrPlans: [
+        'Queenside ...b5-b4 space grab and ...Bb7 aiming down the a8-h1 diagonal.',
+        '...c5! central break to open lines for the b7 bishop.',
+        '...g6 and ...Bg7 kingside fianchetto in the Moscow 6.Bxf6 Qxf6 line.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Punish 7.Qe2? in Marshall Gambit',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'c7c6', 'g1f3', 'g8f6', 'b1c3', 'e7e6', 'e2e4', 'd5e4', 'f3g5', 'f8b4', 'd1e2'],
+        puzzlePly: 14,
+        expectedUci: 'd8d4',
+        explanation:
+          'White defends/attacks e4 with the queen, leaving d4 unguarded: 7...Qxd4! wins a second pawn because 8.Ngxe4? Nxe4 9.Qxe4 Bxc3+! wins the queen.',
+        arrows: [
+          { from: 'd8', to: 'd4', color: 'green' },
+          { from: 'b4', to: 'c3', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Cambridge Springs 8...Ne4! Shot',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'c7c6', 'g1f3', 'g8f6', 'b1c3', 'e7e6', 'c1g5', 'b8d7', 'e2e3', 'd8a5', 'f1d3', 'd5c4', 'd3c4'],
+        puzzlePly: 16,
+        expectedUci: 'f6e4',
+        explanation:
+          'With ...Qa5 attacking g5 along the 5th rank and pinning c3, 8...Ne4! hits c3 and g5 simultaneously, winning material.',
+        arrows: [
+          { from: 'f6', to: 'e4', color: 'green' },
+          { from: 'a5', to: 'g5', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Meran 10...c5! Central Counter',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'c7c6', 'g1f3', 'g8f6', 'b1c3', 'e7e6', 'e2e3', 'b8d7', 'f1d3', 'd5c4', 'd3c4', 'b7b5', 'c4d3', 'c8b7', 'e1g1', 'a7a6', 'e3e4'],
+        puzzlePly: 20,
+        expectedUci: 'c6c5',
+        explanation:
+          'Passive play after 10.e4 lets White steamroll with 11.e5; strike immediately with 10...c5! to challenge d4 and unleash the b7 bishop.',
+        arrows: [
+          { from: 'c6', to: 'c5', color: 'green' },
+          { from: 'e4', to: 'e5', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Meran Variation (5.e3 Nbd7 6.Bd3 dxc4)',
       'Anti-Meran 6.Qc2 (5.e3 Nbd7 6.Qc2)',
@@ -1038,6 +1404,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Open', 'Positional', 'Tactical'],
     description:
       'Active, classical reply to 1.d4 d5 2.c4 that surrenders the center temporarily to gain rapid piece development and ...c5 counterplay against 3.Nf3, 3.e4, 3.e3, 3.Qa4+, 3.Nc3, and Mannheim 4.Qa4+.',
+    summary:
+      'Trade the c4 pawn for rapid development and open lines, hammering White’s isolated d4 pawn with ...c5 (or ...e5 vs 3.e3).',
+    vibe: 'Active, classical, open-ended',
+    cheatSheet: {
+      yourGoals: [
+        'Give back c4 willingly to gain open lines and rapid piece development.',
+        'Play 5...c5! in the 3.Nf3 Mainline and 3...e5! immediately against 3.e3.',
+        'Follow ...c5 with ...a6, ...b5, and ...cxd4 to saddle White with an isolated d4 pawn.',
+      ],
+      watchOutFor: [
+        'Against 3.e4, never cling to c4 with 3...b5? (4.a4 c6!); counterattack with 3...Nf6!.',
+        'Watch for Bb3-a4/d5 sacrifices on f7 or e6 once the a2-g8 diagonal opens.',
+        'Avoid ...Nc6 before ...c5 if White can push d5 with tempo.',
+      ],
+      keySquaresOrPlans: [
+        'd5 blockade square in front of White’s isolated d4 pawn.',
+        'Queenside ...a6 and ...b5 expansion to gain tempo on Bc4 and fianchetto ...Bb7.',
+        '...Nf6-d5-b6 outpost against the 3.e4 Central Variation.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Don’t Cling with 3...b5? vs 3.e4',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'd5c4', 'e2e4'],
+        puzzlePly: 6,
+        expectedUci: 'g8f6',
+        explanation:
+          'Trying to defend c4 with 3...b5? collapses to 4.a4 c6 5.axb5 cxb5 6.Nc3; counterattack White’s center immediately with 3...Nf6!.',
+        arrows: [
+          { from: 'g8', to: 'f6', color: 'green' },
+          { from: 'f6', to: 'e4', color: 'yellow' },
+        ],
+      },
+      {
+        title: '3.Nc3 Skewer on the a1 Rook',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'd5c4', 'b1c3', 'e7e5', 'd4d5', 'g8f6', 'e2e4', 'b7b5', 'c3b5', 'f6e4', 'f1c4', 'f8b4', 'b5c3'],
+        puzzlePly: 16,
+        expectedUci: 'e4c3',
+        explanation:
+          'Blocking the check with 8.Nc3? fails to 8...Nxc3! 9.bxc3 Bxc3+ 10.Bd2 Bxa1, winning a full rook.',
+        arrows: [
+          { from: 'e4', to: 'c3', color: 'green' },
+          { from: 'b4', to: 'a1', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Classical QGA 10...Ng4! f2 Attack',
+        kind: 'set',
+        setupUcis: ['d2d4', 'd7d5', 'c2c4', 'd5c4', 'g1f3', 'g8f6', 'e2e3', 'e7e6', 'f1c4', 'c7c5', 'd1e2', 'a7a6', 'd4c5', 'f8c5', 'e1g1', 'b8c6', 'f1d1', 'd8c7', 'e3e4'],
+        puzzlePly: 20,
+        expectedUci: 'f6g4',
+        explanation:
+          'Pushing 10.e4? weakens f2: 10...Ng4! threatens ...Nxf2 and ...Nd4 (11.Rf1? Nd4! wins on the spot, and 11.Be3 Nxe3 wrecks White’s structure).',
+        arrows: [
+          { from: 'f6', to: 'g4', color: 'green' },
+          { from: 'g4', to: 'f2', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Classical Main Line (3.Nf3 Nf6 4.e3 e6)',
       'Mannheim Variation (3.Nf3 Nf6 4.Qa4+)',
@@ -1193,6 +1620,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Aggressive', 'Tactical', 'Semi-Open'],
     description:
       'Sharp, unbalanced counterattacking defense built on an asymmetric queenside pawn majority and fierce dark-squared bishop on g7, covering the Classical, Four Pawns, Taimanov Flick-Knife, 8.h3, Fianchetto, Bf4, and 3.Nf3.',
+    summary:
+      'Create an asymmetric pawn structure with 2...c5 and 3...e6, unleashing your g7 bishop and queenside majority while pressuring e4.',
+    vibe: 'Unbalanced, dynamic, razor-sharp',
+    cheatSheet: {
+      yourGoals: [
+        'Undermine d5 with 3...e6, trade ...exd5, and anchor e5 with ...d6.',
+        'Fianchetto ...Bg7, castle, and put immediate pressure on e4 with ...Re8.',
+        'Mobilize your queenside 4-vs-3 majority with ...a6 and ...b5.',
+      ],
+      watchOutFor: [
+        'Don’t allow e5 breaks prematurely—keep ...Re8, ...Nbd7, and ...Qc7 ready.',
+        'Against 7.Bb5+, block with ...Nfd7 instead of ...Bd7 to preserve piece harmony.',
+        'Watch for Nxd6 tactics along the c4-f7 and h2-b8 diagonals when White plays Bf4.',
+      ],
+      keySquaresOrPlans: [
+        'e5 central outpost for ...Nbd7-e5.',
+        'h8-a1 diagonal powered by ...Bg7 and ...b5! queenside breaks.',
+        'b4 outpost for ...Na6-b4 against the Four Pawns or Flick-Knife.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Modern 8.h3 O-O 9.Bd3 b5! Gambit',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'c7c5', 'd4d5', 'e7e6', 'b1c3', 'e6d5', 'c4d5', 'd7d6', 'e2e4', 'g7g6', 'g1f3', 'f8g7', 'h2h3', 'e8g8', 'f1d3'],
+        puzzlePly: 18,
+        expectedUci: 'b7b5',
+        explanation:
+          'White neglects e4 to develop on d3: 9...b5! opens lines so after 10.Nxb5 Re8 11.O-O Nxe4, Black regains the pawn with active pieces.',
+        arrows: [
+          { from: 'b7', to: 'b5', color: 'green' },
+          { from: 'f8', to: 'e8', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Poisoned d6 Pawn (...Re8! Pin)',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'c7c5', 'd4d5', 'e7e6', 'b1c3', 'e6d5', 'c4d5', 'd7d6', 'e2e4', 'g7g6', 'g1f3', 'f8g7', 'c1f4', 'e8g8', 'f4d6'],
+        puzzlePly: 18,
+        expectedUci: 'f8e8',
+        explanation:
+          'Taking d6 leaves White’s king and e4 pawn exposed on the open e-file: 9...Re8! threatens ...Nxe4 and wins a piece after 10.Bxc5? Nxe4 11.Nxe4 Rxe4+ 12.Be2 Qa5+!.',
+        arrows: [
+          { from: 'f8', to: 'e8', color: 'green' },
+          { from: 'e8', to: 'e1', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Block 7.Bb5+ with 7...Nfd7!',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'c7c5', 'd4d5', 'e7e6', 'b1c3', 'e6d5', 'c4d5', 'd7d6', 'e2e4', 'g7g6', 'f1b5'],
+        puzzlePly: 14,
+        expectedUci: 'f6d7',
+        explanation:
+          'Trading light-squared bishops with 7...Bd7? 8.a4 Bxb5 9.axb5 hands White a lasting bind; block with 7...Nfd7! to keep your pieces flexible.',
+        arrows: [
+          { from: 'f6', to: 'd7', color: 'green' },
+          { from: 'c8', to: 'd7', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Classical Main Line (6.e4 g6 7.Nf3 Bg7 8.Be2)',
       'Modern 8.h3 Mainline (8.h3 O-O 9.Bd3)',
@@ -1340,6 +1828,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Gambit', 'Positional', 'Aggressive'],
     description:
       'Long-term positional pawn sacrifice that trades a queenside flank pawn for lasting pressure down the open a- and b-files, covering the Fully Accepted (Fianchetto & King Walk), Zaitsev 5.Nc3, Half-Accepted 5.b6, 5.e3, 5.f3, and Declined (4.Nf3 & 4.a4).',
+    summary:
+      'Sacrifice your b- and a-pawns with 3...b5! and 4...a6! to open the a- and b-files forever, pairing rooks with your g7 bishop.',
+    vibe: 'Positional gambit, relentless, endgame-proof',
+    cheatSheet: {
+      yourGoals: [
+        'Offer 3...b5! and 4...a6! to rip open the a- and b-files and activate ...Bxa6.',
+        'Fianchetto ...Bg7 and target a2 and b2 with ...Qa5, ...Rfb8, and ...Nb6.',
+        'Against 7.e4 in the Accepted Benko, take 7...Bxf1! immediately to strip castling.',
+      ],
+      watchOutFor: [
+        'Against 4.a4 (Declined), don’t allow axb5—lock the queenside with 4...b4!.',
+        'Against 5.b6 (Half-Accepted), undermine d5 with 5...e6 before worrying about b6.',
+        'Avoid trading off your g7 bishop passively; it powers your queenside pressure.',
+      ],
+      keySquaresOrPlans: [
+        'Open a- and b-files for ...Qa5, ...Ra7/...Rb7, and ...Rfb8.',
+        'c4 outpost for ...Nb6-c4 or ...Ne5-c4.',
+        'h8-a1 diagonal where ...Bg7 hammers b2 and c3.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Strip Castling with 7...Bxf1!',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'c7c5', 'd4d5', 'b7b5', 'c4b5', 'a7a6', 'b5a6', 'c8a6', 'b1c3', 'd7d6', 'e2e4'],
+        puzzlePly: 14,
+        expectedUci: 'a6f1',
+        explanation:
+          'White grabs e4, allowing 7...Bxf1! 8.Kxf1, stripping castling rights and letting Black’s ...Bg7 and queenside rooks dominate.',
+        arrows: [
+          { from: 'a6', to: 'f1', color: 'green' },
+          { from: 'f8', to: 'g7', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Zaitsev 7.e5? Pawn Fork (7...bxc3!)',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'c7c5', 'd4d5', 'b7b5', 'c4b5', 'a7a6', 'b1c3', 'a6b5', 'e2e4', 'b5b4', 'e4e5'],
+        puzzlePly: 14,
+        expectedUci: 'b4c3',
+        explanation:
+          'Instead of retreating f6, play 7...bxc3! 8.exf6 cxb2 9.Bxb2 Qa5+! 10.Qd2 Qxd2+ 11.Kxd2 gxf6, emerging a clean pawn up with a better structure.',
+        arrows: [
+          { from: 'b4', to: 'c3', color: 'green' },
+          { from: 'd8', to: 'a5', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Lock the Queenside vs 4.a4 with 4...b4!',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'c7c5', 'd4d5', 'b7b5', 'a2a4'],
+        puzzlePly: 8,
+        expectedUci: 'b5b4',
+        explanation:
+          'Capturing 4...bxa4? helps White’s rook and center; push 4...b4! to steal c3 from White’s knight and lock in lasting queenside space.',
+        arrows: [
+          { from: 'b5', to: 'b4', color: 'green' },
+          { from: 'b1', to: 'c3', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Fully Accepted — Fianchetto (6.Nc3 d6 7.g3)',
       'Fully Accepted — King Walk (6.Nc3 d6 7.e4 Bxf1)',
@@ -1503,6 +2052,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Aggressive', 'Tactical', 'Semi-Open'],
     description:
       'Combative, unbalanced 1...f5 reply built around the dynamic Leningrad Dutch setup (...g6, ...Bg7, ...d6, ...e5), covering the Mainline 2.g3, 2.c4, 2.Nf3, Staunton Gambit 2.e4, Hopton 2.Bg5, 2.Nc3, and 2.Bf4.',
+    summary:
+      'Seize e4 from move 1 with 1...f5!, build the Leningrad ...g6/...Bg7/...d6 shell, and launch ...Qe8 and ...e5!.',
+    vibe: 'Combative, offbeat, uncompromising',
+    cheatSheet: {
+      yourGoals: [
+        'Control e4 immediately with 1...f5!, then set up the Leningrad ...Nf6, ...g6, ...Bg7, ...d6 shell.',
+        'Use ...Qe8! to support the liberating ...e5! break and swing to h5 or f7.',
+        'Meet the Staunton Gambit (2.e4) calmly with 2...fxe4 3.Nc3 Nf6 4.Bg5 Nc6!.',
+      ],
+      watchOutFor: [
+        'Never play ...h6 and ...g5? against 2.Bg5—keep the kingside solid with 2...g6!.',
+        'Against 2.Bg5, punish 4.e4 fxe4 5.Nxe4 with 5...d5! and ...Ne4!.',
+        'Don’t push ...e5 before ...O-O and ...Qe8 (or ...Nc6) properly support it.',
+      ],
+      keySquaresOrPlans: [
+        'e4 control and ...e5! central break backed by ...Qe8 and ...d6.',
+        'Queen transfer ...Qe8-h5-g6 or ...Qe8-f7 in kingside attacks.',
+        'h8-a1 diagonal where ...Bg7 pressures d4 and White’s queenside.',
+      ],
+    },
+    traps: [
+      {
+        title: 'Hopton 10...Ne4! Central Outpost',
+        kind: 'set',
+        setupUcis: ['d2d4', 'f7f5', 'c1g5', 'g7g6', 'b1c3', 'f8g7', 'e2e4', 'f5e4', 'c3e4', 'd7d5', 'e4c3', 'b8c6', 'g1f3', 'c8g4', 'f1e2', 'g8f6', 'e1g1', 'e8g8', 'd1d2'],
+        puzzlePly: 20,
+        expectedUci: 'f6e4',
+        explanation:
+          'White neglects the e4 square: 10...Ne4! hits c3 and d2 while unleashing the g7 bishop onto d4.',
+        arrows: [
+          { from: 'f6', to: 'e4', color: 'green' },
+          { from: 'g7', to: 'd4', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Avoid 2.Bg5 h6 3.Bh4 g5? Mate Trap',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'f7f5', 'c1g5'],
+        puzzlePly: 4,
+        expectedUci: 'g7g6',
+        explanation:
+          'Chasing with 2...h6 3.Bh4 g5? 4.Bg3 f4 5.e3! walks straight into Qh5#; stay calm with 2...g6! in Leningrad style.',
+        arrows: [
+          { from: 'g7', to: 'g6', color: 'green' },
+          { from: 'd1', to: 'h5', color: 'red' },
+        ],
+      },
+      {
+        title: 'Staunton Pin 6...Qe7! Winning e4',
+        kind: 'set',
+        setupUcis: ['d2d4', 'f7f5', 'e2e4', 'f5e4', 'b1c3', 'g8f6', 'c1g5', 'b8c6', 'g5f6', 'e7f6', 'c3e4'],
+        puzzlePly: 12,
+        expectedUci: 'd8e7',
+        explanation:
+          'White recaptures greedily on e4, walking into 6...Qe7! pinning the knight to the king so ...d5 wins a piece (or 7.Qe2 Nxd4!).',
+        arrows: [
+          { from: 'd8', to: 'e7', color: 'green' },
+          { from: 'e7', to: 'e1', color: 'yellow' },
+        ],
+      },
+    ],
     variations: [
       'Leningrad Mainline (2.g3 Nf6 3.Bg2 g6)',
       '2.c4 Classical Order (2.c4 Nf6 3.Nc3 g6)',
@@ -1686,6 +2296,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Hypermodern', 'Positional', 'Solid'],
     description:
       'Refined hypermodern defense against 3.Nf3 that controls the e4 square with ...b6 and ...Bb7/...Ba6, covering the Fianchetto 4.g3 Ba6 (5.b3, 5.Qa4, 5.Nbd2), Petrosian 4.a3, Classical 4.Nc3, 4.e3, and 4.Bf4.',
+    summary:
+      'Fight for e4 with 3...b6! and ...Bb7, disrupting 4.g3 with 4...Ba6! and inserting 5...Bb4+! to misplace White’s bishop on d2.',
+    vibe: 'Hypermodern, nuanced, flexible',
+    cheatSheet: {
+      yourGoals: [
+        'Control e4 with ...b6 and ...Bb7 (or 4...Ba6! against 4.g3).',
+        'After 4.g3 Ba6 5.b3, insert 5...Bb4+! 6.Bd2 Be7 to leave White’s bishop awkward on d2.',
+        'Meet 4.a3 (Petrosian) immediately with 4...Bb7 and 5...d5! before White plays e4.',
+      ],
+      watchOutFor: [
+        'Never let White build an unchallenged d4-e4 center in the Petrosian—play 5...d5!.',
+        'Against 4.g3 Ba6 5.Qa4, retreat 5...Bb7 and strike White’s center with ...c5!.',
+        'Avoid trading dark-squared bishops needlessly unless it gains tempi or fixes targets.',
+      ],
+      keySquaresOrPlans: [
+        'e4 control via ...Bb7, ...Nf6, and ...Ne4 outposts.',
+        '...c6 and ...d5 central anchor after 5...Bb4+ 6.Bd2 Be7.',
+        '...c5 central break to open lines against White’s queenside.',
+      ],
+    },
+    traps: [
+      {
+        title: '5.Qb3? Nc6! Targeting c4 and b3',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3', 'b7b6', 'g2g3', 'c8a6', 'd1b3'],
+        puzzlePly: 10,
+        expectedUci: 'b8c6',
+        explanation:
+          'Defending c4 with the queen invites 5...Nc6!, threatening ...Na5 to fork the queen and the c4 pawn (6.Bg2? Na5! 7.Qa4 Bxc4 wins a pawn).',
+        arrows: [
+          { from: 'b8', to: 'c6', color: 'green' },
+          { from: 'c6', to: 'a5', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Petrosian 7.e4? Nxc3 8.bxc3 Bxe4!',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3', 'b7b6', 'a2a3', 'c8b7', 'b1c3', 'd7d5', 'c4d5', 'f6d5', 'e2e4', 'd5c3', 'b2c3'],
+        puzzlePly: 16,
+        expectedUci: 'b7e4',
+        explanation:
+          'Pushing e4 prematurely in the Petrosian drops the central pawn after 7...Nxc3 8.bxc3 Bxe4! with a clean extra pawn and strong diagonal.',
+        arrows: [
+          { from: 'b7', to: 'e4', color: 'green' },
+          { from: 'b7', to: 'g2', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Stop White’s Center with 5...d5!',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3', 'b7b6', 'a2a3', 'c8b7', 'b1c3'],
+        puzzlePly: 10,
+        expectedUci: 'd7d5',
+        explanation:
+          'Passive 5...Be7? allows White to crush you with 6.d5! or 6.Qc2 and e4; challenge the center immediately with 5...d5!.',
+        arrows: [
+          { from: 'd7', to: 'd5', color: 'green' },
+          { from: 'd4', to: 'd5', color: 'red' },
+        ],
+      },
+    ],
     variations: [
       'Fianchetto Mainline (4.g3 Ba6 5.b3)',
       'Fianchetto Queen Defense (4.g3 Ba6 5.Qa4)',
@@ -1835,6 +2506,67 @@ export const BLACK_D4_FLANK_OPENINGS: CatalogOpening[] = [
     tags: ['Solid', 'Positional', 'Hypermodern'],
     description:
       'Practical, low-theory companion to the Nimzo-Indian that checks on b4 immediately against 3.Nf3, covering 4.Bd2 Qe7 (5.g3, 5.e3, 5.Nc3, 5.a3), 4.Nbd2, 4.Nc3, and 4.Nfd2.',
+    summary:
+      'Check on b4 immediately against 3.Nf3, keep tension with 4...Qe7!, then trade dark-squared bishops and place pawns on d6 and e5!.',
+    vibe: 'Practical, solid, dark-square strategist',
+    cheatSheet: {
+      yourGoals: [
+        'Answer 3.Nf3 with 3...Bb4+! and hold tension with 4...Qe7! after 4.Bd2.',
+        'Trade dark-squared bishops on d2, then place pawns on d6 and e5! to free your c8 bishop.',
+        'Against 4.Nbd2, play 4...b6 and 6...Bb7 to clamp down on e4.',
+      ],
+      watchOutFor: [
+        'Don’t play 4...Bxd2+ immediately without reason—4...Qe7! keeps options flexible.',
+        'Don’t delay ...e5! too long after trading dark-squared bishops, or White cramps you.',
+        'Against 4.Nc3 (Nimzo transposition), strike immediately with 4...c5!.',
+      ],
+      keySquaresOrPlans: [
+        'd6-e5 dark-square pawn chain freeing the light-squared c8 bishop.',
+        'c5 outpost via ...Nb8-a6-c5 (and ...a5) after White pushes d5.',
+        'e4 square controlled by ...Bb7 and ...Ne4 in 4.Nbd2 lines.',
+      ],
+    },
+    traps: [
+      {
+        title: '5.Bxb4? Qxb4+! Queen Fork',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3', 'f8b4', 'c1d2', 'd8e7', 'd2b4'],
+        puzzlePly: 10,
+        expectedUci: 'e7b4',
+        explanation:
+          'Capturing on b4 walks into 5...Qxb4+!, forking White’s king and b2 pawn and winning material after 6.Qd2 Qxc4 or 6.Nbd2 Qxb2.',
+        arrows: [
+          { from: 'e7', to: 'b4', color: 'green' },
+          { from: 'b4', to: 'b2', color: 'yellow' },
+        ],
+      },
+      {
+        title: '4.Nfd2 Pin & 5.e4? Nxe4!',
+        kind: 'set',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3', 'f8b4', 'f3d2', 'e8g8', 'e2e4'],
+        puzzlePly: 10,
+        expectedUci: 'f6e4',
+        explanation:
+          'With the d2 knight pinned to e1 by ...Bb4+, White’s e4 pawn is undefended: 5...Nxe4! wins a clean central pawn.',
+        arrows: [
+          { from: 'f6', to: 'e4', color: 'green' },
+          { from: 'b4', to: 'e1', color: 'yellow' },
+        ],
+      },
+      {
+        title: 'Strike 4.Nc3 with 4...c5!',
+        kind: 'avoid',
+        setupUcis: ['d2d4', 'g8f6', 'c2c4', 'e7e6', 'g1f3', 'f8b4', 'b1c3'],
+        puzzlePly: 8,
+        expectedUci: 'c7c5',
+        explanation:
+          'Allowing White to consolidate with e3, Bd3, or e4 gives up initiative; challenge White’s d4 pawn immediately with 4...c5!.',
+        arrows: [
+          { from: 'c7', to: 'c5', color: 'green' },
+          { from: 'c5', to: 'd4', color: 'yellow' },
+        ],
+      },
+    ],
     variations: [
       'Mainline 4.Bd2 Qe7 5.g3',
       'Solid 4.Bd2 Qe7 5.e3',

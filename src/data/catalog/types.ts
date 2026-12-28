@@ -51,10 +51,10 @@ export interface CatalogOpening {
   category: OpeningCategory;
   tags: OpeningTag[];
   description: string;
-  summary?: string;
-  vibe?: string;
-  cheatSheet?: OpeningCheatSheet;
-  traps?: OpeningTrap[];
+  summary: string;
+  vibe: string;
+  cheatSheet: OpeningCheatSheet;
+  traps: OpeningTrap[];
   variations: string[];
   pgn: string;
   exercisesBySanPly: Record<string, Exercise>;

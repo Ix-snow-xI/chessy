@@ -67,7 +67,7 @@
   - Spec: Author curated `summary`, `vibe`, `cheatSheet`, and 2–4 authentic legal `traps` (`kind: 'set' | 'avoid'`, legal `setupUcis` + `expectedUci`, coaching `explanation`, `arrows`) for every opening in `src/data/catalog/blackE4.ts`. Ensure `tests/unit/catalog.test.ts` validates every move and `isSafeUciFen`.
   - Done: `npm test` and `bash scripts/verify.sh` pass with all `blackE4.ts` openings validated.
 
-- [ ] **T13 — Author traps & cheatSheets for blackD4Flank.ts and require metadata**
+- [x] **T13 — Author traps & cheatSheets for blackD4Flank.ts and require metadata**
   - Files: `src/data/catalog/blackD4Flank.ts`, `src/data/catalog/types.ts`, `tests/unit/catalog.test.ts`
   - Spec: Author curated `summary`, `vibe`, `cheatSheet`, and 2–4 authentic legal `traps` for every opening in `src/data/catalog/blackD4Flank.ts`. Make `summary`, `vibe`, `cheatSheet`, and `traps` required fields on `CatalogOpening` in `src/data/catalog/types.ts`. Assert in `tests/unit/catalog.test.ts` that all 50 openings have non-empty `summary`, `vibe`, `cheatSheet`, and 2–4 legal traps.
   - Done: `npm test` and `bash scripts/verify.sh` pass with all 50 openings strictly typed and validated.
